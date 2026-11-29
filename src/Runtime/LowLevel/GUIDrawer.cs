@@ -1,34 +1,35 @@
+using System;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 using EniGUI.LowLevel;
+using Unity.Collections;
+using UnityEngine.Rendering;
 
 namespace EniGUI.Internal
 {
     internal static class GUIDrawer
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void EmitTextures(GUIDrawContext context)
+        public static void EmitTextures(CommandBuffer cmd, ReadOnlySpan<Texture> textures)
         {
-            var textures = context.TextureSet.Textures;
-            var cmd = context.CommandBuffer;
-
             for (int i = 0; i < textures.Length; i++)
                 cmd.SetGlobalTexture($"TEX{i}", textures[i]);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void EmitDrawCommands(GUIDrawContext context, Matrix4x4 camera)
+        public static void EmitDrawCommands(
+            ComputeBuffer buffer,
+            CommandBuffer cmd,
+            RenderTargetIdentifier[] MRT,
+            RenderTexture dummyDepth,
+            Matrix4x4 camera,
+            ReadOnlySpan<Batch> batches,
+            NativeArray<UIElement> elements)
         {
-            var batches = context.BatchSet.Batches;
-            var elements = context.ElementSet.Elements;
-
             if (batches.Length == 0)
                 return;
 
-            var cmd = context.CommandBuffer;
-            var buffer = context.ComputeBuffer;
-
-            cmd.SetRenderTarget(context.MultipleTexture, context.DummyDepth);
+            //cmd.SetRenderTarget(MRT, dummyDepth);
             cmd.SetGlobalBuffer("ELEMENTS", buffer);
 
             for (int i = 0; i < batches.Length; i++)

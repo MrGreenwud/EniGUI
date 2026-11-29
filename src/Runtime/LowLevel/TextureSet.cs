@@ -2,9 +2,9 @@ using System;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
-namespace EniGUI.LowLevel
+namespace EniGUI.Internal
 {
-    internal sealed class TextureSet
+    public sealed class TextureSet
     {
         private const int TEXTURE_SLOT_COUNT = 8;
         private const int TEXTURE_EMPTY_SLOT_ID = 8;

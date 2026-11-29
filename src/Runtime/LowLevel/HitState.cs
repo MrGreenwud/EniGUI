@@ -5,6 +5,9 @@
         private readonly GUIHitTracker.Hit m_Current;
         private readonly GUIHitTracker.Hit m_Previous;
 
+        public GUIHitTracker.Hit Current => m_Current;
+        public GUIHitTracker.Hit Previous => m_Previous;
+        
         public HitState(GUIHitTracker.Hit current, GUIHitTracker.Hit previous)
         {
             m_Current = current;

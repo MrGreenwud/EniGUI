@@ -164,7 +164,7 @@ Shader "EniGUI/Default"
                 o.color = c;
 
                 uint id = i.meta0 & 0xFFFFF;
-                if (c.a < 0.5) id = 0;
+                if (c.a < 0.5) discard;
 
                 uint r = id & 0xFFFF;
                 uint g = id >> 16;

@@ -5,7 +5,7 @@ using Unity.Mathematics;
 
 namespace EniGUI.LowLevel
 {
-    internal sealed class ClipStack : IDisposable
+    public sealed class ClipSet : IDisposable
     {
         private const int CLIPS_MAX_COUNT = 1024;
 
@@ -26,7 +26,7 @@ namespace EniGUI.LowLevel
 
         public readonly ComputeBuffer Buffer;
 
-        public ClipStack()
+        public ClipSet()
         {
             Buffer = new(CLIPS_MAX_COUNT, sizeof(float) * 4);
             Buffer.SetData(m_Clips);

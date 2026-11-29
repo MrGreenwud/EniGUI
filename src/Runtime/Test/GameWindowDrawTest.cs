@@ -10,6 +10,7 @@ namespace EniGUI
         [SerializeField] private RawImage m_RawImage;
         [SerializeField] private RawImage m_RawImage1;
         [SerializeField] private Texture m_TestTexture;
+        [SerializeField] private Texture m_TestTexture2;
 
         private GUIContext m_Context;
         private Material m_Material;
@@ -18,10 +19,18 @@ namespace EniGUI
         [SerializeField] private float timerDelay = 2;
 
         private short startPos = 0;
+        private Layer m_Layer;
 
         private void Awake()
         {
-            m_Context = new(Matrix4x4.identity, 1, 1, 5000);
+            m_Context = new(
+                Matrix4x4.identity,
+                1, 
+                1, 
+                5000,
+                null,
+                null);
+            
             m_Context.Resize((uint)Screen.width, (uint)Screen.height);
             m_Context.AutoDispose(RuntimeLifetime.Global);
 
@@ -32,19 +41,23 @@ namespace EniGUI
 
             m_RawImage.texture = m_Context.Color;
             m_RawImage1.texture = m_Context.ID;
+
+            m_Layer = m_Context.AcquireLayer();
         }
 
         private void Update()
         {
             timer += Time.deltaTime;
-
-            if (timer >= timerDelay)
+            
+            GUI.BeginFrame(m_Context);
+            
+            if (GUI.BeginLayer(m_Layer))
             {
                 short y = startPos;
                 short x = startPos;
 
                 GUILowLevel.SetMaterial(m_Material);
-                GUILowLevel.BeginFrame(m_Context);
+                //GUILowLevel.BeginFrame(m_Context);
 
                 //GUI.Button(new ShortRect(x, y, 640, 320), texture, 1);
                 //GUI.Button(new ShortRect(x, 50, 640, 320), texture, 2);
@@ -68,10 +81,20 @@ namespace EniGUI
 
                 for (uint i = 0; i < 500; i++)
                 {
+                    if (i == 250)
+                    {
+                        //GUILowLevel.SetCamera(Matrix4x4.identity); // Flush: первая половина уходит в cmd, ElementSet очищается
+                        //x = 2000;                                  // вторая половина в другом месте экрана
+                    }
+
+                    var r = Random.Range(0, 250000);
+                    
                     GUI.PushID(i);
                     for (int j = 0; j < 500; j++)
                     {
-                        GUI.Button(new ShortRect(x, y, 8, 8), m_TestTexture, (uint)(i + j));
+                        var texture = i*j < r ? m_TestTexture2 : m_TestTexture;
+                        
+                        GUI.Button(new ShortRect(x, y, 8, 8), texture, (uint)(i + j));
                         //GUILowLevel.DrawQuad(new ShortRect(x, y, 8, 8));
                         y += 8;
                     }
@@ -82,10 +105,13 @@ namespace EniGUI
                 }
 
                 GUILowLevel.ResetID();
-                GUILowLevel.EndFrame();
+                //GUILowLevel.EndFrame();
 
                 timer = 0;
             }
+            GUI.EndLayer();
+            
+            GUI.EndFrame();
         }
     }
 }

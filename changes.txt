@@ -1,0 +1,1608 @@
+﻿===== GIT STATUS =====
+ M src/Editor/EditorGUIEventHandler.cs
+ M src/Editor/EniWindow.cs
+ M src/Editor/Test/TestWindow.cs
+ D src/Runtime/Core/ClipStack.cs
+ M src/Runtime/Core/IDStack.cs
+ M src/Runtime/LowLevel/BatchSet.cs
+ M src/Runtime/LowLevel/GUI.cs
+ M src/Runtime/LowLevel/GUIContext.cs
+ M src/Runtime/LowLevel/GUIDrawer.cs
+ M src/Runtime/LowLevel/GUIHitTracker.cs
+ M src/Runtime/LowLevel/GUIInputTracker.cs
+ M src/Runtime/LowLevel/GUILowLevel.cs
+ M src/Runtime/LowLevel/HitState.cs
+ M src/Runtime/LowLevel/TextureSet.cs
+ M src/Runtime/Shaders/Default.shader
+ M src/Runtime/Test/GameWindowDrawTest.cs
+?? src/Editor/EditorGUIEventHandler.cs.meta
+?? src/Editor/EniWindow.cs.meta
+?? src/Editor/Test.meta
+?? src/Editor/Test/TestWindow.cs.meta
+?? src/Runtime/Core/ClipSet.cs
+?? src/Runtime/LowLevel/HitContext.cs
+?? src/Runtime/LowLevel/HitContextExtension.cs
+
+===== DIFF =====
+diff --git a/src/Editor/EditorGUIEventHandler.cs b/src/Editor/EditorGUIEventHandler.cs
+index 1252aa8..ef66ec8 100644
+--- a/src/Editor/EditorGUIEventHandler.cs
++++ b/src/Editor/EditorGUIEventHandler.cs
+@@ -1,23 +1,70 @@
+ я╗┐using System;
+ using System.Runtime.CompilerServices;
+ using EniGUI.LowLevel;
++using Unity.VisualScripting;
+ using UnityEngine;
+ 
+ namespace EniGUI.Editor
+ {
+-    internal class EditorGUIEventHandler
++    internal class EditorGUIEventHandler : 
++        IStateHandler<GUIInputTracker.Input>,
++        IStateHandler<GUIHitTracker.Hit>
+     {
+         private const int KEY_CODE_COUNT = 680;
+         private static GUIKeyCode[] KeyMap;
+-
+-        private GUIInputTracker.Input m_CurrentInput = new();
+         
+-        public GUIHitTracker.Hit CurrentHit = new();
++        private GUIInputTracker.Input m_CurrentInput = new();
++
++        private bool m_HitUpdateRequirement;
+ 
+-        public void Handle(Event e)
++        GUIInputTracker.Input IStateHandler<GUIInputTracker.Input>.Handle()
+         {
+-            bool hitUpdateRequirement = false;
++            var result = m_CurrentInput;
++
++            m_CurrentInput.Pressed.Clear();
++            m_CurrentInput.Released.Clear();
++            m_CurrentInput.PointerDelta = default;
++            m_CurrentInput.Scroll = default;
++
++            return result;
++        }
+ 
++        GUIHitTracker.Hit IStateHandler<GUIHitTracker.Hit>.Handle()
++        {
++            var e = Event.current;
++            
++            var previousHit = GUI.Hit.Current;
++            var inputState = GUI.Input;
++
++            uint hover = 0;
++            uint active = 0;
++            uint focus = 0;
++            uint clicked = 0;
++            
++            if(e.type != EventType.MouseLeaveWindow)
++            {
++                hover = GUI.PickID(inputState.Pointer);
++                active = previousHit.Active;
++                focus = previousHit.Focus;
++                
++                if(inputState.Held(GUIKeyCode.Mouse0) || inputState.Held(GUIKeyCode.Mouse1))
++                    active = hover;
++
++                if (inputState.Released(GUIKeyCode.Mouse0) || inputState.Released(GUIKeyCode.Mouse1))
++                {
++                    focus = hover;
++                    clicked = active == hover ? hover : 0;
++                    active = 0;
++                }
++            }
++
++            return new(hover, active, focus, clicked);
++        }
++
++        public void UpdateInput()
++        {
++            var e = Event.current;
++            
+             switch(e.type)
+             {
+                 case EventType.MouseDown:
+@@ -27,7 +74,7 @@ namespace EniGUI.Editor
+                         m_CurrentInput.Pressed.Set(key);
+                     m_CurrentInput.Held.Set(key);
+                     SetPointer(e.mousePosition);
+-                    hitUpdateRequirement = true;
++                    m_HitUpdateRequirement = true;
+                     break;
+                 }
+                 case EventType.MouseUp:
+@@ -36,20 +83,20 @@ namespace EniGUI.Editor
+                     m_CurrentInput.Released.Set(key);
+                     m_CurrentInput.Held.Remove(key);
+                     SetPointer(e.mousePosition);
+-                    hitUpdateRequirement = true;
++                    m_HitUpdateRequirement = true;
+                     break;
+                 }
+-                case EventType.MouseMove:
+                 case EventType.MouseDrag:
++                case EventType.MouseMove:
+                 {
+                     SetPointer(e.mousePosition);
+-                    hitUpdateRequirement = true;
++                    m_HitUpdateRequirement = true;
+                     break;
+                 }
+                 case EventType.ScrollWheel:
+                 {
+                     m_CurrentInput.Scroll += e.delta;
+-                    hitUpdateRequirement = true;
++                    m_HitUpdateRequirement = true;
+                     break;
+                 }
+                 case EventType.KeyDown:
+@@ -77,12 +124,12 @@ namespace EniGUI.Editor
+                 case EventType.MouseLeaveWindow:
+                 {
+                     m_CurrentInput.Held.Clear();
+-                    hitUpdateRequirement = true;
++                    m_HitUpdateRequirement = true;
+                     break;
+                 }
+                 case EventType.MouseEnterWindow:
+                 {
+-                    hitUpdateRequirement = true;
++                    m_HitUpdateRequirement = true;
+                     break;
+                 }
+             }
+@@ -93,40 +140,8 @@ namespace EniGUI.Editor
+             SyncModifier(modifiers, EventModifiers.Shift, GUIKeyCode.LeftShift, GUIKeyCode.RightShift);
+             SyncModifier(modifiers, EventModifiers.Alt, GUIKeyCode.LeftAlt, GUIKeyCode.RightAlt);
+             SyncModifier(modifiers, EventModifiers.Command, GUIKeyCode.LeftCommand, GUIKeyCode.RightCommand);
+-
+-            if(hitUpdateRequirement)
+-            {
+-                if(e.type != EventType.MouseLeaveWindow)
+-                {
+-                    var id = GUILowLevel.PickID(e.mousePosition);
+-
+-                    CurrentHit.Hover = id;
+-
+-                    if (e.type == EventType.MouseDown)
+-                        CurrentHit.Active = id;
+-                    else if(e.type == EventType.MouseUp)
+-                        CurrentHit.Active = 0;
+-                }
+-                else
+-                {
+-                    CurrentHit.Hover = 0;
+-                    CurrentHit.Active = 0;
+-                }
+-            }
+         }
+-
+-        public GUIInputTracker.Input Capture()
+-        {
+-            var result = m_CurrentInput;
+-
+-            m_CurrentInput.Pressed.Clear();
+-            m_CurrentInput.Released.Clear();
+-            m_CurrentInput.PointerDelta = default;
+-            m_CurrentInput.Scroll = default;
+-
+-            return result;
+-        }
+-
++        
+         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+         private void SyncModifier(EventModifiers modifiers, EventModifiers flag, 
+             GUIKeyCode leftKey, GUIKeyCode rightKey)
+diff --git a/src/Editor/EniWindow.cs b/src/Editor/EniWindow.cs
+index 987f3f7..9b79cc1 100644
+--- a/src/Editor/EniWindow.cs
++++ b/src/Editor/EniWindow.cs
+@@ -26,6 +26,7 @@ namespace EniGUI.Editor
+         public Vector2 Size { get; private set; }
+ 
+         public Lifetime Lifetime => m_LifetimeHandle.Lifetime;
++        public GUIContext Context => m_Context;
+ 
+         private void OnGUI()
+         {
+@@ -34,7 +35,8 @@ namespace EniGUI.Editor
+ 
+             Initialize();
+             Resize();
+-            HandleInput();
++            
++            m_EventHandler.UpdateInput();
+             Draw();
+         }
+ 
+@@ -51,6 +53,9 @@ namespace EniGUI.Editor
+             if (m_LifetimeHandle != null)
+                 return;
+ 
++            wantsMouseMove = true;
++            wantsMouseEnterLeaveWindow = true;
++
+             m_LifetimeHandle = EditorLifetime.Global.CreateNested();
+             
+             GUID = GUID.Generate();
+@@ -58,11 +63,18 @@ namespace EniGUI.Editor
+             DefaultMaterial = GUI.CreateDefaultMaterial();
+             DefaultMaterial.AutoDispose(Lifetime);
+ 
+-            m_Context = new(Matrix4x4.identity, 100, 100, 5000);
+-            m_Context.AutoDispose(Lifetime);
+-
+             m_EventHandler = new();
+-
++            
++            m_Context = new(
++                Matrix4x4.identity, 
++                100, 
++                100, 
++                5000,
++                m_EventHandler,
++                m_EventHandler);
++            
++            m_Context.AutoDispose(Lifetime);
++            
+             OnOpen();
+         }
+ 
+@@ -77,27 +89,14 @@ namespace EniGUI.Editor
+             OnResize();
+         }
+ 
+-        private void HandleInput()
+-        {
+-            var e = Event.current;
+-
+-            m_EventHandler.Handle(e);
+-            m_Context.HitTracker.Push(m_EventHandler.CurrentHit);
+-
+-            if (e.type == EventType.Repaint)
+-                m_Context.InputTracker.Push(m_EventHandler.Capture());
+-        }
+-
+         private void Draw()
+         {
+-            if (Event.current.type != EventType.Repaint)
++            if(Event.current.type != EventType.Repaint)
+                 return;
+-
+-            GUILowLevel.BeginFrame(m_Context);
+-            GUILowLevel.SetMaterial(DefaultMaterial);
++            
++            GUI.BeginFrame(m_Context);
+             OnDraw();
+-            GUILowLevel.ResetID();
+-            GUILowLevel.EndFrame();
++            GUI.EndFrame();
+ 
+             Texture image = m_DrawMod switch
+             {
+diff --git a/src/Editor/Test/TestWindow.cs b/src/Editor/Test/TestWindow.cs
+index ede0075..6a713e2 100644
+--- a/src/Editor/Test/TestWindow.cs
++++ b/src/Editor/Test/TestWindow.cs
+@@ -1,4 +1,5 @@
+ using EniGUI.Editor;
++using EniGUI.LowLevel;
+ using EniLife;
+ using UnityEngine;
+ using UnityEditor;
+@@ -9,6 +10,9 @@ namespace EniGUI.Test
+     {
+         private Material Material;
+         private Texture m_TestTexture;
++        
++        private Layer m_Layer;
++        private Layer m_Layer2;
+ 
+         [MenuItem("EniGUI/Test")]
+         private static void Open()
+@@ -20,12 +24,11 @@ namespace EniGUI.Test
+ 
+         protected override void OnOpen()
+         {
+-            Material = new (Shader.Find("EniGUI/Default"));
+-            Material.hideFlags = HideFlags.DontSave;
+-            Material.AutoDispose(Lifetime);
+-
+             m_TestTexture = Resources.Load<Texture>("Blue-Button-No-Background");
+             SwitchDrawMod(DrawMod.Color);
++            
++            m_Layer = Context.AcquireLayer();
++            m_Layer2 = Context.AcquireLayer();
+         }
+ 
+         protected override void OnDraw()
+@@ -51,18 +54,31 @@ namespace EniGUI.Test
+             //GUILowLevel.PushID(300);
+             //GUILowLevel.DrawQuad();
+             //GUILowLevel.PopID();
+-
+-            short y = 0;
+-            short x = 0;
+-
+-            uint width = (uint)Screen.width / 8;
+-            uint height = (uint)Screen.height / 8;
+-
+-            if(GUI.Button(new(0, 0, 300, 150), m_TestTexture, 1))
++            
++            if (GUI.BeginLayer(m_Layer))
+             {
+-                Debug.Log(1);
++                GUILowLevel.SetMaterial(DefaultMaterial);
++                
++                Debug.Log("Layer0");
++                if (GUI.Button(new(0, 0, 300, 150), m_TestTexture, 1))
++                {
++                    Debug.Log(1);
++                }
+             }
+-
++            GUI.EndLayer();
++            
++            if (GUI.BeginLayer(m_Layer2))
++            {
++                GUILowLevel.SetMaterial(DefaultMaterial);
++                
++                Debug.Log("Layer1");
++                if (GUI.Button(new(150, 50, 300, 150), m_TestTexture, 10))
++                {
++                    Debug.Log(2);
++                }
++            }
++            GUI.EndLayer();
++            
+             //for (uint i = 0; i < 100; i++)
+             //{
+             //    GUI.PushID(i);
+diff --git a/src/Runtime/Core/ClipStack.cs b/src/Runtime/Core/ClipStack.cs
+deleted file mode 100644
+index 731e8ed..0000000
+--- a/src/Runtime/Core/ClipStack.cs
++++ /dev/null
+@@ -1,86 +0,0 @@
+-using System;
+-using System.Collections.Generic;
+-using UnityEngine;
+-using Unity.Mathematics;
+-
+-namespace EniGUI.LowLevel
+-{
+-    internal sealed class ClipStack : IDisposable
+-    {
+-        private const int CLIPS_MAX_COUNT = 1024;
+-
+-        private readonly static float4 s_DefaultClip = 
+-            new(float.MinValue, 
+-                float.MaxValue, 
+-                float.MaxValue, 
+-                float.MinValue);
+-
+-        private readonly Stack<ushort> m_PreviousClips = new();
+-        private readonly Stack<float2> m_PreviousOrigin = new();
+-        private readonly float4[] m_Clips = new float4[CLIPS_MAX_COUNT];
+-        
+-        private ushort m_LastClip;
+-
+-        public ushort Current { get; private set; }
+-        public float2 Origin { get; private set; }
+-
+-        public readonly ComputeBuffer Buffer;
+-
+-        public ClipStack()
+-        {
+-            Buffer = new(CLIPS_MAX_COUNT, sizeof(float) * 4);
+-            Buffer.SetData(m_Clips);
+-        }
+-
+-        public void Push(Rect rect)
+-        {
+-            float4 current = Current > 0 ? m_Clips[Current] : s_DefaultClip;
+-
+-            float4 clip = new(
+-                Origin.x + rect.xMin,
+-                Origin.y + rect.yMax,
+-                Origin.x + rect.xMax,
+-                Origin.y + rect.yMin);
+-
+-            if(!(clip.x >= current.x && clip.x <= current.z 
+-                && clip.y <= current.y && clip.y >= current.w))
+-            {
+-                Debug.LogError("Clip don't overlap current clip");
+-            }
+-
+-            clip.x = Mathf.Max(clip.x, current.x);
+-            clip.y = Mathf.Min(clip.y, current.y);
+-            clip.z = Mathf.Min(clip.z, current.z);
+-            clip.w = Mathf.Max(clip.w, current.w);
+-
+-            m_PreviousClips.Push(Current);
+-            m_PreviousOrigin.Push(Origin);
+-
+-            m_Clips[m_LastClip] = clip;
+-            Current = m_LastClip;
+-            m_LastClip++;
+-
+-            Origin += new float2(rect.x, rect.y);
+-        }
+-        public void Pop()
+-        {
+-            Origin = m_PreviousOrigin.Pop();
+-            Current = m_PreviousClips.Pop();
+-        }
+-
+-        public void Reset()
+-        {
+-            m_PreviousClips.Clear();
+-            m_PreviousOrigin.Clear();
+-
+-            m_LastClip = 0;
+-            Current = 0;
+-            Origin = new(0, 0);
+-        }
+-
+-        public void Dispose()
+-        {
+-            Buffer.Dispose();
+-        }
+-    }
+-}
+\ No newline at end of file
+diff --git a/src/Runtime/Core/IDStack.cs b/src/Runtime/Core/IDStack.cs
+index 80bcda7..4cbce7e 100644
+--- a/src/Runtime/Core/IDStack.cs
++++ b/src/Runtime/Core/IDStack.cs
+@@ -1,13 +1,45 @@
+ using System;
++using System.Diagnostics;
+ using System.Runtime.CompilerServices;
+-using UnityEngine.Assertions;
+ 
+ namespace EniGUI.LowLevel
+ {
+-    internal sealed class IDStack
++    public sealed class IDStack
+     {
++        private static class Guard
++        {
++            [Conditional("UNITY_ASSERTIONS")]
++            public static void CanPop(int depth, int scope)
++            {
++                if (depth == 0)
++                {
++                    throw new InvalidOperationException(
++                        "IDStack.Pop: the stack is empty. " +
++                        "There is no active layer, so there is nothing to pop.");
++                }
++
++                if (depth <= scope)
++                {
++                    throw new InvalidOperationException(
++                        "IDStack.Pop: more PopID calls than PushID calls in this layer. " +
++                        "The layer's own ID scope can only be closed by EndLayer.");
++                }
++            }
++
++            [Conditional("UNITY_ASSERTIONS")]
++            public static void Balanced(int depth, int scope)
++            {
++                if (depth > scope)
++                {
++                    throw new InvalidOperationException(
++                        $"IDStack.EndScope: {depth - scope} PushID call(s) without matching PopID in this layer.");
++                }
++            }
++        }
++        
+         private uint[] m_Stack = new uint[32];
+         private int m_Depth;
++        private int m_Base;
+ 
+         public uint Current
+         {
+@@ -41,13 +73,33 @@ namespace EniGUI.LowLevel
+         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+         public void Pop()
+         {
+-            Assert.IsTrue(m_Depth > 0);
++            Guard.CanPop(m_Depth, m_Base);
+             m_Depth--;
+         }
++
++        [MethodImpl(MethodImplOptions.AggressiveInlining)]
++        public void BeginScope(uint seed)
++        {
++            m_Depth = 0;
++            m_Base = 0;
++            Push(seed);
++            m_Base = m_Depth;
++        }
++        
++        [MethodImpl(MethodImplOptions.AggressiveInlining)]
++        public void EndScope()
++        {
++            Guard.Balanced(m_Depth, m_Base);
++            
++            m_Depth = 0;
++            m_Base = 0;
++        }
+         
+         public void Reset()
+         {
+             m_Depth = 0;
+         }
++        
++         
+     }
+ }
+\ No newline at end of file
+diff --git a/src/Runtime/LowLevel/BatchSet.cs b/src/Runtime/LowLevel/BatchSet.cs
+index b554142..232426a 100644
+--- a/src/Runtime/LowLevel/BatchSet.cs
++++ b/src/Runtime/LowLevel/BatchSet.cs
+@@ -22,8 +22,8 @@ namespace EniGUI.Internal
+ 
+         public void Split(int count, Material material)
+         {
+-            Assert.IsNotNull(material);
+-            Assert.IsTrue(count > 0);
++            Assert.IsNotNull(material, "");
++            Assert.IsTrue(count > 0, "");
+ 
+             var batchCount = (count + m_MaxElementPerBatch - 1) / m_MaxElementPerBatch;
+ 
+diff --git a/src/Runtime/LowLevel/GUI.cs b/src/Runtime/LowLevel/GUI.cs
+index 79cdee7..386efa1 100644
+--- a/src/Runtime/LowLevel/GUI.cs
++++ b/src/Runtime/LowLevel/GUI.cs
+@@ -1,11 +1,120 @@
++using System;
++using System.Diagnostics;
++using System.Runtime.CompilerServices;
+ using UnityEngine;
+ using EniGUI.LowLevel;
+ using UnityEngine.Assertions;
++using UnityEngine.Rendering;
+ 
+ namespace EniGUI
+ {
+     public static class GUI
+     {
++        private static class Guard
++        {
++            [Conditional("UNITY_ASSERTIONS")]
++            public static void ActiveState(GUIContext context, Layer layer, [CallerMemberName] string caller = null)
++            {
++                ContextActive(context, caller);
++                LayerActive(layer, caller);
++            }
++            
++            [Conditional("UNITY_ASSERTIONS")]
++            public static void ContextArgumentValid(GUIContext context, [CallerMemberName] string caller = null)
++            {
++                if (context == null)
++                    Fail("context is null.", caller);
++            }
++            [Conditional("UNITY_ASSERTIONS")]
++            public static void NoActiveContext(GUIContext context, [CallerMemberName] string caller = null)
++            {
++                if (context != null)
++                {
++                    Fail(
++                        "a frame is already active. " +
++                        "Nested contexts are not supported, " +
++                        "call GUI.EndFrame() first.", 
++                        caller);
++                }
++            }
++            [Conditional("UNITY_ASSERTIONS")]
++            public static void ContextActive(GUIContext context, [CallerMemberName] string caller = null)
++            {
++                if (context == null)
++                    Fail("no active context. Call GUI.BeginFrame(context) first.", caller);
++            }
++            
++            [Conditional("UNITY_ASSERTIONS")]
++            public static void LayerArgumentValid(Layer layer, [CallerMemberName] string caller = null)
++            {
++                if (!layer.Valid)
++                    Fail("layer is invalid (default, released, or from another context).", caller);
++            }
++            [Conditional("UNITY_ASSERTIONS")]
++            public static void NoActiveLayer(Layer layer, [CallerMemberName] string caller = null)
++            {
++                if (layer.Valid)
++                {
++                    Fail(
++                        "a layer is already active. " +
++                         "Nested layers are not supported, " +
++                         "call GUI.EndLayer() first.", 
++                        caller);
++                }
++            }
++            [Conditional("UNITY_ASSERTIONS")]
++            public static void LayerActive(Layer layer, [CallerMemberName] string caller = null)
++            {
++                if (!layer.Valid)
++                    Fail("no active layer. Call it between GUI.BeginLayer and GUI.EndLayer.", caller);
++            }
++
++            [MethodImpl(MethodImplOptions.NoInlining)]
++            private static void Fail(string message, string caller)
++            {
++                throw new InvalidOperationException($"GUI.{caller}: {message}");
++            }
++        }
++
++        private readonly struct LayerPass
++        {
++            public readonly Layer Layer;
++            public readonly bool WasDirty;
++            
++            public static LayerPass Empty => new(Layer.Empty, false);
++            
++            public LayerPass(Layer layer, bool wasDirty)
++            {
++                Layer = layer;
++                WasDirty = wasDirty;
++            }
++        }
++        
++        private static GUIContext s_Context = null;
++
++        private static LayerPass s_LayersPass;
++        private static HitContext s_HitContext;
++        
++        public static InputState Input
++        {
++            get
++            {
++                Guard.ContextActive(s_Context);
++                return new(s_Context.InputTracker.Current);
++            }
++        }
++        public static HitState Hit
++        {
++            get
++            {
++                Guard.ContextActive(s_Context);
++                
++                return new(
++                    s_Context.HitTracker.Current, 
++                    s_Context.HitTracker.Ago(1));
++            }
++        }
++        
+         public static Material CreateDefaultMaterial()
+         {
+             var shader = Shader.Find("EniGUI/Default");
+@@ -17,9 +126,81 @@ namespace EniGUI
+             };
+         }
+ 
+-        public static InputState Input => GUILowLevel.Input;
+-        public static HitState Hit => GUILowLevel.Hit;
++        public static void BeginFrame(GUIContext context)
++        {
++            Guard.ContextArgumentValid(context);
++            Guard.NoActiveContext(s_Context);
++            
++            s_Context = context;
++            
++            var dummpyBuffer = s_Context.DummpyBuffer;
++            
++            dummpyBuffer.SetRenderTarget(context.MultipleTexture, context.DummyDepth);
++            dummpyBuffer.ClearRenderTarget(true, true, Color.clear);
++            
++            Graphics.ExecuteCommandBuffer(dummpyBuffer);
++            
++            s_Context.InputTracker.Push(s_Context.InputHandler.Handle());
++
++            s_LayersPass = LayerPass.Empty;
++            s_HitContext = HitContext.Empty;
++        }
++        public static void EndFrame()
++        {
++            Guard.ContextActive(s_Context);
++            
++            HitContextExtension.MarkDirtyLayersIfChanged(
++                s_HitContext, 
++                s_Context.PreviousHitContext);
++            
++            s_Context.PreviousHitContext = s_HitContext;
++            
++            s_Context.HitTracker.Push(s_Context.PreviousHitContext.Hit);
++
++            s_Context.Clear();
++            s_Context = null;
++        }
++
++        public static bool BeginLayer(Layer layer)
++        {
++            Guard.ContextActive(s_Context);
++            
++            s_LayersPass = new(layer, layer.Dirty);
++            
++            if (!s_LayersPass.WasDirty)
++                return false;
++            
++            layer.Buffer.Clear();
++            GUILowLevel.Begin(s_Context.DrawContext(layer));
++            GUILowLevel.BeginIDScope((uint)layer.Index);
++            
++            return true;
++        }
++        public static void EndLayer()
++        {
++            Guard.ActiveState(s_Context, s_LayersPass.Layer);
++
++            if(s_LayersPass.WasDirty)
++            {
++                GUILowLevel.EndIDScope();
++                GUILowLevel.End();
++            }
++            
++            Graphics.ExecuteCommandBuffer(s_LayersPass.Layer.Buffer);
+ 
++            var hit = s_Context.HitHandler.Handle();
++            s_HitContext = s_HitContext.Accumulate(hit, s_LayersPass.Layer);
++            
++            s_LayersPass.Layer.MarkClear();
++            s_LayersPass = LayerPass.Empty;
++        }
++
++        private static void RepaintAllLayers()
++        {
++            Guard.ContextActive(s_Context);
++            s_Context.MarkAllDirty();
++        }
++        
+         public static void Button(ShortRect rect, Texture texture)
+         {
+             Button(rect, texture, (uint)rect.GetHashCode());
+@@ -27,10 +208,16 @@ namespace EniGUI
+         
+         public static bool Button(ShortRect rect, Texture texture, uint id)
+         {
++            Guard.ActiveState(s_Context, s_LayersPass.Layer);
++            
+             var hash = GUILowLevel.PushID(id);
+-            Image(rect, texture);
++            
++            GUILowLevel.BindTexture(texture);
++            GUILowLevel.DrawQuad(rect);
++            GUILowLevel.UnbindTexture();
++            
+             GUILowLevel.PopID();
+-
++            
+             return Input.Released(GUIKeyCode.Mouse0)
+                 && Hit.Hover(hash);
+         }
+@@ -42,6 +229,8 @@ namespace EniGUI
+         
+         public static void Image(ShortRect rect, Texture texture)
+         {
++            Guard.ActiveState(s_Context, s_LayersPass.Layer);
++            
+             GUILowLevel.BindTexture(texture);
+             GUILowLevel.DrawQuad(rect);
+             GUILowLevel.UnbindTexture();
+@@ -49,12 +238,38 @@ namespace EniGUI
+ 
+         public static void PushID(uint id)
+         {
++            Guard.ActiveState(s_Context, s_LayersPass.Layer);
+             GUILowLevel.PushID(id);
+         }
+ 
+         public static void PopID()
+         {
++            Guard.ActiveState(s_Context, s_LayersPass.Layer);
+             GUILowLevel.PopID();
+         }
++
++        public static uint PickID(Vector2 pointer)
++        {
++            var id = s_Context.ID;
++
++            var x = (int)pointer.x;
++            var y = id.height - 1 - (int)pointer.y;
++
++            if ((uint)x >= (uint)id.width || (uint)y >= (uint)id.height)
++                return 0;
++            
++            var request = AsyncGPUReadback.Request(
++                id, 0, 
++                x, 1, 
++                y, 1, 
++                0, 1);
++            
++            request.WaitForCompletion();
++
++            if(request.hasError)
++                return 0;
++
++            return request.GetData<uint>()[0] & 0xFFFFFu;
++        }
+     }
+ }
+diff --git a/src/Runtime/LowLevel/GUIContext.cs b/src/Runtime/LowLevel/GUIContext.cs
+index c0a8d75..44cf349 100644
+--- a/src/Runtime/LowLevel/GUIContext.cs
++++ b/src/Runtime/LowLevel/GUIContext.cs
+@@ -1,48 +1,111 @@
+ using System;
+ using UnityEngine;
+ using UnityEngine.Rendering;
++using Unity.Collections.LowLevel.Unsafe;
++using UnityEngine.Assertions;
+ using EniLife;
+ using EniGUI.Internal;
+-using Unity.Collections.LowLevel.Unsafe;
++using EniGUI.LowLevel;
+ 
+-namespace EniGUI.LowLevel
++namespace EniGUI
+ {
+-    internal readonly struct GUIDrawContext
++    public readonly struct Layer
+     {
+-        public readonly RenderTargetIdentifier[] MultipleTexture;
+-        public readonly RenderTexture DummyDepth;
+-        public readonly CommandBuffer CommandBuffer;
+-        public readonly ComputeBuffer ComputeBuffer;
+-        public readonly ElementSet ElementSet;
+-        public readonly TextureSet TextureSet;
+-        public readonly BatchSet BatchSet;
++        public static readonly Layer Empty = new(null, -1);
+ 
+-        public GUIDrawContext(
+-            RenderTargetIdentifier[] multipleTexture,
+-            RenderTexture dummyDepth,
+-            CommandBuffer commandBuffer,
+-            ComputeBuffer computeBuffer,
+-            ElementSet elementSet,
+-            TextureSet textureSet,
+-            BatchSet batchSet)
++        private readonly LayerSet m_Set;
++        internal readonly int Index;
++
++        internal CommandBuffer Buffer => m_Set[Index];
++        
++        public bool Valid => m_Set != null && m_Set.Used(Index);
++        public bool Dirty => m_Set.Dirty(Index);
++
++        public Layer(LayerSet set, int index)
+         {
+-            MultipleTexture = multipleTexture;
+-            DummyDepth = dummyDepth;
+-            CommandBuffer = commandBuffer;
+-            ComputeBuffer = computeBuffer;
+-            ElementSet = elementSet;
+-            TextureSet = textureSet;
+-            BatchSet = batchSet;
++            m_Set = set;
++            Index = index;
++        }
++
++        public void MarkDirty() => m_Set.MarkDirty(Index);
++        public void MarkClear() => m_Set.MarkClear(Index);
++        public void Release() => m_Set.Release(Index);
++
++        public bool Equals(Layer other)
++        {
++            return ReferenceEquals(m_Set, other.m_Set)
++                   && Index == other.Index;
+         }
+     }
++    
++    public sealed class LayerSet : IDisposable
++    {
++        public const int CAPACITY = 64;
++        
++        private readonly CommandBuffer[] m_Layers = new CommandBuffer[CAPACITY];
++
++        private ulong m_Used;
++        private ulong m_Dirty = ulong.MaxValue;
++
++        public CommandBuffer this[int layer]
++        {
++            get
++            {
++                Assert.IsTrue(Used(layer), "Layer is not allocated");
++                return m_Layers[layer];
++            }
++        }
++
++        public int Acquire()
++        {
++            var free = ~m_Used;
++            
++            if (free == 0)
++                return -1;
++
++            var layer = 0;
++
++            while (((free >> layer) & 1UL) == 0)
++                layer++;
++            
++            m_Used |= 1UL << layer;
++            m_Dirty |= 1UL << layer;
++            m_Layers[layer] ??= new CommandBuffer {  name = $"EniGUI Layer {layer}" };
++            return layer;
++        }
++        public void Release(int layer)
++        {   
++            Assert.IsTrue(Used(layer), "Layer is not allocated");
++            
++            m_Layers[layer].Clear();
++            m_Used &= ~(1UL << layer);
++            m_Dirty &= ~(1UL << layer);
++        }
++
++        public bool Used(int layer) => ((m_Used >> layer) & 1UL) != 0;
++        public bool Dirty(int layer) => ((m_Dirty >> layer) & 1UL) != 0;
++        
++        public void MarkDirty(int layer) => m_Dirty |= 1UL << layer;
++        public void MarkClear(int layer) => m_Dirty &= ~(1UL << layer);
++        public void MarkAllDirty() => m_Dirty = ulong.MaxValue;
+ 
++        public void Dispose()
++        {
++            foreach (var layer in m_Layers)
++                layer?.Dispose();
++            
++            m_Used = 0;
++        }
++    }
++    
+     public sealed class GUIContext : IDisposable
+     {
+         internal Matrix4x4 ViewProjection { get; private set; }
+ 
+         internal readonly RenderTargetIdentifier[] MultipleTexture;
+ 
+-        internal readonly CommandBuffer CommandBuffer;
++        internal readonly LayerSet LayerSet;
++        internal readonly CommandBuffer DummpyBuffer;
+         internal readonly ComputeBuffer ComputeBuffer;
+ 
+         internal readonly ElementSet ElementSet;
+@@ -50,44 +113,68 @@ namespace EniGUI.LowLevel
+         internal readonly BatchSet BatchSet;
+ 
+         internal readonly IDStack IDStack;
+-        internal readonly ClipStack ClipStack;
++        internal readonly ClipSet ClipSet;
++
++        internal readonly GUIInputTracker InputTracker;
++        internal readonly GUIHitTracker HitTracker;
+ 
+-        public readonly GUIInputTracker InputTracker;
+-        public readonly GUIHitTracker HitTracker;
++        internal readonly IStateHandler<GUIInputTracker.Input> InputHandler;
++        internal readonly IStateHandler<GUIHitTracker.Hit> HitHandler;
+ 
++        internal HitContext PreviousHitContext; 
++        
+         internal RenderTexture DummyDepth { get; private set; }
+ 
+         public RenderTexture Color { get; private set; }
+         public RenderTexture ID { get; private set; }
+ 
+-        internal GUIDrawContext DrawContext => new(
++        internal GUIDrawContext DrawContext(Layer layer) => new(
++            ViewProjection,
+             MultipleTexture, 
++            Color,
++            ID,
+             DummyDepth, 
+-            CommandBuffer, 
+             ComputeBuffer, 
++            layer.Buffer,
+             ElementSet, 
+             TextureSet,
+-            BatchSet);
++            BatchSet,
++            ClipSet,
++            IDStack);
+ 
+-        public GUIContext(Matrix4x4 viewProjection, uint width, uint height, int maxElementCountPerBatch)
++        public GUIContext(
++            Matrix4x4 viewProjection, 
++            uint width, 
++            uint height, 
++            int maxElementCountPerBatch,
++            IStateHandler<GUIInputTracker.Input> inputHandler,
++            IStateHandler<GUIHitTracker.Hit> hitHandler)
+         {
+             MultipleTexture = new RenderTargetIdentifier[2];
+-            Resize(viewProjection, width, height);
++            
++            LayerSet = new();
++            DummpyBuffer = new CommandBuffer {  name = $"EniGUI Dummpy Buffer" };
++            ComputeBuffer = new(maxElementCountPerBatch, UnsafeUtility.SizeOf<UIElement>());
+ 
+             ElementSet = new();
+             TextureSet = new();
+             BatchSet = new(maxElementCountPerBatch);
+ 
+-            CommandBuffer = new();
+-            ComputeBuffer = new(maxElementCountPerBatch, UnsafeUtility.SizeOf<UIElement>());
+-
+             IDStack = new();
+-            ClipStack = new();
++            ClipSet = new();
+ 
+             InputTracker = new();
+             HitTracker = new();
++            
++            InputHandler = inputHandler;
++            HitHandler = hitHandler;
++            
++            Resize(viewProjection, width, height);
+         }
+ 
++        public Layer AcquireLayer() => new(LayerSet, LayerSet.Acquire());
++        public void MarkAllDirty() => LayerSet.MarkAllDirty();
++
+         public void Resize(uint width, uint height)
+         {
+             Matrix4x4 viewProjection = new();
+@@ -109,7 +196,7 @@ namespace EniGUI.LowLevel
+ 
+             Color = new((int)width, (int)height, 0, RenderTextureFormat.ARGB32);
+             ID = new((int)width, (int)height, 0, RenderTextureFormat.RG32);
+-            DummyDepth = new((int)width / 2, (int)height / 2, 0, RenderTextureFormat.R16);
++            DummyDepth = new((int)width, (int)height, 0, RenderTextureFormat.R16);
+ 
+             Color.hideFlags = HideFlags.DontSave;
+             ID.hideFlags = HideFlags.DontSave;
+@@ -119,13 +206,18 @@ namespace EniGUI.LowLevel
+             MultipleTexture[1] = ID;
+ 
+             ViewProjection = viewProjection;
++            LayerSet.MarkAllDirty();
+         }
+ 
+         public void Clear()
+         {
++            ElementSet.Clear();
+             BatchSet.Clear();
+             TextureSet.Clear();
+-            CommandBuffer.Clear();
++            DummpyBuffer.Clear();
++            
++            IDStack.Reset();
++            ClipSet.Reset();
+         }
+ 
+         public void Dispose()
+@@ -137,11 +229,67 @@ namespace EniGUI.LowLevel
+             ID.Dispose();
+             DummyDepth.Dispose();
+ 
+-            CommandBuffer.Dispose();
++            LayerSet.Dispose();
++            DummpyBuffer.Release();
+             ComputeBuffer.Release();
+ 
+-            ClipStack.Dispose();
++            ClipSet.Dispose();
+             ElementSet.Dispose();
+         }
+     }
+ }
++
++namespace EniGUI.LowLevel
++{
++    public readonly struct GUIDrawContext
++    {
++        public readonly Matrix4x4 ViewProjection;
++        
++        public readonly RenderTargetIdentifier[] MultipleTexture;
++        public readonly RenderTexture Color;
++        public readonly RenderTexture ID;
++        public readonly RenderTexture DummyDepth;
++        
++        public readonly ComputeBuffer ComputeBuffer;
++        public readonly CommandBuffer CommandBuffer;
++        
++        public readonly ElementSet ElementSet;
++        public readonly TextureSet TextureSet;
++        public readonly BatchSet BatchSet;
++
++        public readonly ClipSet ClipSet;
++        public readonly IDStack IDStack;
++
++        public GUIDrawContext(
++            Matrix4x4 viewProjection, 
++            RenderTargetIdentifier[] multipleTexture,
++            RenderTexture color,
++            RenderTexture id,
++            RenderTexture dummyDepth,
++            ComputeBuffer computeBuffer,
++            CommandBuffer commandBuffer,
++            ElementSet elementSet,
++            TextureSet textureSet,
++            BatchSet batchSet,
++            ClipSet clipSet,
++            IDStack idStack)
++        {
++            ViewProjection = viewProjection; 
++            
++            MultipleTexture = multipleTexture;
++            Color = color;
++            ID = id;
++            DummyDepth = dummyDepth;
++            
++            ComputeBuffer = computeBuffer;
++            CommandBuffer = commandBuffer;
++            
++            ElementSet = elementSet;
++            TextureSet = textureSet;
++            BatchSet = batchSet;
++            
++            ClipSet = clipSet;
++            IDStack = idStack;
++        }
++    }
++}
+diff --git a/src/Runtime/LowLevel/GUIDrawer.cs b/src/Runtime/LowLevel/GUIDrawer.cs
+index 4d06389..fb39031 100644
+--- a/src/Runtime/LowLevel/GUIDrawer.cs
++++ b/src/Runtime/LowLevel/GUIDrawer.cs
+@@ -1,34 +1,35 @@
++using System;
+ using System.Runtime.CompilerServices;
+ using UnityEngine;
+ using EniGUI.LowLevel;
++using Unity.Collections;
++using UnityEngine.Rendering;
+ 
+ namespace EniGUI.Internal
+ {
+     internal static class GUIDrawer
+     {
+         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+-        public static void EmitTextures(GUIDrawContext context)
++        public static void EmitTextures(CommandBuffer cmd, ReadOnlySpan<Texture> textures)
+         {
+-            var textures = context.TextureSet.Textures;
+-            var cmd = context.CommandBuffer;
+-
+             for (int i = 0; i < textures.Length; i++)
+                 cmd.SetGlobalTexture($"TEX{i}", textures[i]);
+         }
+ 
+         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+-        public static void EmitDrawCommands(GUIDrawContext context, Matrix4x4 camera)
++        public static void EmitDrawCommands(
++            ComputeBuffer buffer,
++            CommandBuffer cmd,
++            RenderTargetIdentifier[] MRT,
++            RenderTexture dummyDepth,
++            Matrix4x4 camera,
++            ReadOnlySpan<Batch> batches,
++            NativeArray<UIElement> elements)
+         {
+-            var batches = context.BatchSet.Batches;
+-            var elements = context.ElementSet.Elements;
+-
+             if (batches.Length == 0)
+                 return;
+ 
+-            var cmd = context.CommandBuffer;
+-            var buffer = context.ComputeBuffer;
+-
+-            cmd.SetRenderTarget(context.MultipleTexture, context.DummyDepth);
++            //cmd.SetRenderTarget(MRT, dummyDepth);
+             cmd.SetGlobalBuffer("ELEMENTS", buffer);
+ 
+             for (int i = 0; i < batches.Length; i++)
+diff --git a/src/Runtime/LowLevel/GUIHitTracker.cs b/src/Runtime/LowLevel/GUIHitTracker.cs
+index 99ab8c0..c2a8171 100644
+--- a/src/Runtime/LowLevel/GUIHitTracker.cs
++++ b/src/Runtime/LowLevel/GUIHitTracker.cs
+@@ -2,15 +2,23 @@
+ {
+     public sealed class GUIHitTracker : RingedHistory<GUIHitTracker.Hit>
+     {
+-        public struct Hit
++        public readonly struct Hit
+         {
+-            public uint Hover;
+-            public uint Active;
++            public readonly uint Hover;
++            public readonly uint Active;
++            public readonly uint Focus;
++            public readonly uint Clicked;
+ 
+-            public Hit(uint hover, uint active)
++            public Hit(
++                uint hover, 
++                uint active,
++                uint focus,
++                uint clicked)
+             {
+                 Hover = hover;
+                 Active = active;
++                Focus = focus;
++                Clicked = clicked;
+             }
+         }
+ 
+diff --git a/src/Runtime/LowLevel/GUIInputTracker.cs b/src/Runtime/LowLevel/GUIInputTracker.cs
+index 85a584a..44c61b6 100644
+--- a/src/Runtime/LowLevel/GUIInputTracker.cs
++++ b/src/Runtime/LowLevel/GUIInputTracker.cs
+@@ -2,6 +2,11 @@
+ 
+ namespace EniGUI
+ {
++    public interface IStateHandler<out TState> where TState : struct
++    {
++        public TState Handle();
++    }
++    
+     public sealed class GUIInputTracker : RingedHistory<GUIInputTracker.Input>
+     {
+         public unsafe struct KeySet
+diff --git a/src/Runtime/LowLevel/GUILowLevel.cs b/src/Runtime/LowLevel/GUILowLevel.cs
+index 91d588b..ee6f216 100644
+--- a/src/Runtime/LowLevel/GUILowLevel.cs
++++ b/src/Runtime/LowLevel/GUILowLevel.cs
+@@ -2,69 +2,63 @@ using System.Runtime.CompilerServices;
+ using UnityEngine;
+ using UnityEngine.Rendering;
+ using EniGUI.Internal;
++using UnityEngine.Assertions;
+ 
+ namespace EniGUI.LowLevel
+ {
+     public static class GUILowLevel
+     {
+-        private static GUIContext m_Context;
++        private static GUIDrawContext s_Context;
+ 
+-        private static BatchSet s_BatchSet;
+         private static ElementSet s_ElementSet;
+         private static TextureSet s_TextureSet;
++        private static BatchSet s_BatchSet;
+ 
+         private static CommandBuffer s_CommandBuffer;
+ 
+-        private static ClipStack s_ClipStack;
++        private static ClipSet s_ClipSet;
+         private static IDStack s_IDStack;
+ 
+         private static Matrix4x4 s_Camera;
+         private static Material s_Material;
+-
+-        public static InputState Input => new(m_Context.InputTracker.Current);
+-        public static HitState Hit => new(m_Context.HitTracker.Current, m_Context.HitTracker.Ago(1));
+-
+-        public static void BeginFrame(GUIContext context)
++        
++        public static void Begin(in GUIDrawContext context)
+         {
+-            m_Context = context;
++            s_Context = context;
+ 
++            s_CommandBuffer = context.CommandBuffer;
++            
+             s_ElementSet = context.ElementSet;
+             s_TextureSet = context.TextureSet;
+             s_BatchSet = context.BatchSet;
+ 
+-            s_CommandBuffer = context.CommandBuffer;
+-
+-            s_ClipStack = context.ClipStack;
++            s_ClipSet = context.ClipSet;
+             s_IDStack = context.IDStack;
+-
+-            context.Clear();
+-
+-            s_CommandBuffer.SetRenderTarget(context.MultipleTexture, context.DummyDepth);
+-            s_CommandBuffer.ClearRenderTarget(true, true, Color.clear);
+-
++            
++            s_CommandBuffer.SetRenderTarget(s_Context.MultipleTexture, s_Context.DummyDepth);
+             s_CommandBuffer.SetGlobalMatrix("GUI_MATRIX_VP", context.ViewProjection);
++
+             s_Camera = Matrix4x4.identity;
++            s_Material = null;
+         }
+-        public static void EndFrame()
++        public static void End()
+         {
+             Flush();
+-            Graphics.ExecuteCommandBuffer(s_CommandBuffer);
+-
++            
++            s_ElementSet.Clear();
++            s_TextureSet.Clear();
++            s_BatchSet.Clear();
++            s_ClipSet.Reset();
++            s_IDStack.Reset();
++            
+             s_ElementSet = null;
+             s_TextureSet = null;
+             s_BatchSet = null;
+-
+-            s_CommandBuffer = null;
+-
+-            s_ClipStack = null;
++            s_ClipSet = null;
+             s_IDStack = null;
++            s_CommandBuffer = null;
+         }
+ 
+-        public static bool BeginLayer(int id) { return true; }
+-        public static void EndLayer() { }
+-
+-        public static void RepaintLayer(int id) { }
+-
+         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+         public static void BindTexture(Texture texture)
+         {
+@@ -79,10 +73,16 @@ namespace EniGUI.LowLevel
+         public static void UnbindTexture() => s_TextureSet.Unbind();
+ 
+         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+-        public static void PushClip(Rect rect) => s_ClipStack.Push(rect);
++        public static void BeginIDScope(uint seed) => s_IDStack.BeginScope(seed);
++        
++        [MethodImpl(MethodImplOptions.AggressiveInlining)]
++        public static void EndIDScope() => s_IDStack.EndScope();
+         
+         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+-        public static void PopClip() => s_ClipStack.Pop();
++        public static void PushClip(Rect rect) => s_ClipSet.Push(rect);
++        
++        [MethodImpl(MethodImplOptions.AggressiveInlining)]
++        public static void PopClip() => s_ClipSet.Pop();
+ 
+         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+         public static uint PushID(uint id) => s_IDStack.Push(id);
+@@ -103,10 +103,10 @@ namespace EniGUI.LowLevel
+         {
+             if(s_Material == null)
+                 s_Material = material;
+-
++            
+             if (s_Material == material)
+                 return;
+-
++            
+             Flush();
+             s_Material = material;
+         }
+@@ -118,7 +118,7 @@ namespace EniGUI.LowLevel
+                 0,
+                 0,
+                 s_IDStack.Current,
+-                s_ClipStack.Current,
++                s_ClipSet.Current,
+                 s_TextureSet.CurrentSlot,
+                 0);
+         }
+@@ -129,7 +129,7 @@ namespace EniGUI.LowLevel
+                 1,
+                 0,
+                 s_IDStack.Current,
+-                (byte)s_ClipStack.Current,
++                (byte)s_ClipSet.Current,
+                 s_TextureSet.CurrentSlot,
+                 0);
+         }
+@@ -140,7 +140,7 @@ namespace EniGUI.LowLevel
+                 2,
+                 0,
+                 s_IDStack.Current,
+-                s_ClipStack.Current,
++                s_ClipSet.Current,
+                 s_TextureSet.CurrentSlot,
+                 0);
+         }
+@@ -151,7 +151,7 @@ namespace EniGUI.LowLevel
+                 3,
+                 0,
+                 s_IDStack.Current,
+-                s_ClipStack.Current,
++                s_ClipSet.Current,
+                 s_TextureSet.CurrentSlot,
+                 0);
+         }
+@@ -162,14 +162,14 @@ namespace EniGUI.LowLevel
+                 4,
+                 0,
+                 s_IDStack.Current,
+-                s_ClipStack.Current,
++                s_ClipSet.Current,
+                 s_TextureSet.CurrentSlot,
+                 0);
+         }
+ 
+         public static uint PickID(Vector2 pointer)
+         {
+-            var id = m_Context.ID;
++            var id = s_Context.ID;
+ 
+             var x = (int)pointer.x;
+             var y = id.height - 1 - (int)pointer.y;
+@@ -194,8 +194,16 @@ namespace EniGUI.LowLevel
+ 
+             s_BatchSet.Split(s_ElementSet.Count, s_Material);
+ 
+-            GUIDrawer.EmitTextures(m_Context.DrawContext);
+-            GUIDrawer.EmitDrawCommands(m_Context.DrawContext, s_Camera);
++            GUIDrawer.EmitTextures(s_CommandBuffer, s_TextureSet.Textures);
++            
++            GUIDrawer.EmitDrawCommands(
++                s_Context.ComputeBuffer,
++                s_CommandBuffer,
++                s_Context.MultipleTexture,
++                s_Context.DummyDepth,
++                s_Camera,
++                s_BatchSet.Batches,
++                s_ElementSet.Elements);
+ 
+             s_ElementSet.Clear();
+             s_TextureSet.Clear();
+diff --git a/src/Runtime/LowLevel/HitState.cs b/src/Runtime/LowLevel/HitState.cs
+index 280ae73..1403910 100644
+--- a/src/Runtime/LowLevel/HitState.cs
++++ b/src/Runtime/LowLevel/HitState.cs
+@@ -5,6 +5,9 @@
+         private readonly GUIHitTracker.Hit m_Current;
+         private readonly GUIHitTracker.Hit m_Previous;
+ 
++        public GUIHitTracker.Hit Current => m_Current;
++        public GUIHitTracker.Hit Previous => m_Previous;
++        
+         public HitState(GUIHitTracker.Hit current, GUIHitTracker.Hit previous)
+         {
+             m_Current = current;
+diff --git a/src/Runtime/LowLevel/TextureSet.cs b/src/Runtime/LowLevel/TextureSet.cs
+index 641f158..100a7d6 100644
+--- a/src/Runtime/LowLevel/TextureSet.cs
++++ b/src/Runtime/LowLevel/TextureSet.cs
+@@ -2,9 +2,9 @@ using System;
+ using System.Runtime.CompilerServices;
+ using UnityEngine;
+ 
+-namespace EniGUI.LowLevel
++namespace EniGUI.Internal
+ {
+-    internal sealed class TextureSet
++    public sealed class TextureSet
+     {
+         private const int TEXTURE_SLOT_COUNT = 8;
+         private const int TEXTURE_EMPTY_SLOT_ID = 8;
+diff --git a/src/Runtime/Shaders/Default.shader b/src/Runtime/Shaders/Default.shader
+index b715c0a..5ce160e 100644
+--- a/src/Runtime/Shaders/Default.shader
++++ b/src/Runtime/Shaders/Default.shader
+@@ -164,7 +164,7 @@ Shader "EniGUI/Default"
+                 o.color = c;
+ 
+                 uint id = i.meta0 & 0xFFFFF;
+-                if (c.a < 0.5) id = 0;
++                if (c.a < 0.5) discard;
+ 
+                 uint r = id & 0xFFFF;
+                 uint g = id >> 16;
+diff --git a/src/Runtime/Test/GameWindowDrawTest.cs b/src/Runtime/Test/GameWindowDrawTest.cs
+index 0778b91..3bc489c 100644
+--- a/src/Runtime/Test/GameWindowDrawTest.cs
++++ b/src/Runtime/Test/GameWindowDrawTest.cs
+@@ -10,6 +10,7 @@ namespace EniGUI
+         [SerializeField] private RawImage m_RawImage;
+         [SerializeField] private RawImage m_RawImage1;
+         [SerializeField] private Texture m_TestTexture;
++        [SerializeField] private Texture m_TestTexture2;
+ 
+         private GUIContext m_Context;
+         private Material m_Material;
+@@ -18,10 +19,18 @@ namespace EniGUI
+         [SerializeField] private float timerDelay = 2;
+ 
+         private short startPos = 0;
++        private Layer m_Layer;
+ 
+         private void Awake()
+         {
+-            m_Context = new(Matrix4x4.identity, 1, 1, 5000);
++            m_Context = new(
++                Matrix4x4.identity,
++                1, 
++                1, 
++                5000,
++                null,
++                null);
++            
+             m_Context.Resize((uint)Screen.width, (uint)Screen.height);
+             m_Context.AutoDispose(RuntimeLifetime.Global);
+ 
+@@ -32,19 +41,23 @@ namespace EniGUI
+ 
+             m_RawImage.texture = m_Context.Color;
+             m_RawImage1.texture = m_Context.ID;
++
++            m_Layer = m_Context.AcquireLayer();
+         }
+ 
+         private void Update()
+         {
+             timer += Time.deltaTime;
+-
+-            if (timer >= timerDelay)
++            
++            GUI.BeginFrame(m_Context);
++            
++            if (GUI.BeginLayer(m_Layer))
+             {
+                 short y = startPos;
+                 short x = startPos;
+ 
+                 GUILowLevel.SetMaterial(m_Material);
+-                GUILowLevel.BeginFrame(m_Context);
++                //GUILowLevel.BeginFrame(m_Context);
+ 
+                 //GUI.Button(new ShortRect(x, y, 640, 320), texture, 1);
+                 //GUI.Button(new ShortRect(x, 50, 640, 320), texture, 2);
+@@ -68,10 +81,20 @@ namespace EniGUI
+ 
+                 for (uint i = 0; i < 500; i++)
+                 {
++                    if (i == 250)
++                    {
++                        //GUILowLevel.SetCamera(Matrix4x4.identity); // Flush: ╨┐╨╡╤А╨▓╨░╤П ╨┐╨╛╨╗╨╛╨▓╨╕╨╜╨░ ╤Г╤Е╨╛╨┤╨╕╤В ╨▓ cmd, ElementSet ╨╛╤З╨╕╤Й╨░╨╡╤В╤Б╤П
++                        //x = 2000;                                  // ╨▓╤В╨╛╤А╨░╤П ╨┐╨╛╨╗╨╛╨▓╨╕╨╜╨░ ╨▓ ╨┤╤А╤Г╨│╨╛╨╝ ╨╝╨╡╤Б╤В╨╡ ╤Н╨║╤А╨░╨╜╨░
++                    }
++
++                    var r = Random.Range(0, 250000);
++                    
+                     GUI.PushID(i);
+                     for (int j = 0; j < 500; j++)
+                     {
+-                        GUI.Button(new ShortRect(x, y, 8, 8), m_TestTexture, (uint)(i + j));
++                        var texture = i*j < r ? m_TestTexture2 : m_TestTexture;
++                        
++                        GUI.Button(new ShortRect(x, y, 8, 8), texture, (uint)(i + j));
+                         //GUILowLevel.DrawQuad(new ShortRect(x, y, 8, 8));
+                         y += 8;
+                     }
+@@ -82,10 +105,13 @@ namespace EniGUI
+                 }
+ 
+                 GUILowLevel.ResetID();
+-                GUILowLevel.EndFrame();
++                //GUILowLevel.EndFrame();
+ 
+                 timer = 0;
+             }
++            GUI.EndLayer();
++            
++            GUI.EndFrame();
+         }
+     }
+ }
+\ No newline at end of file
+
+===== UNTRACKED FILES =====
+src/Editor/EditorGUIEventHandler.cs.meta
+src/Editor/EniWindow.cs.meta
+src/Editor/Test.meta
+src/Editor/Test/TestWindow.cs.meta
+src/Runtime/Core/ClipSet.cs
+src/Runtime/LowLevel/HitContext.cs
+src/Runtime/LowLevel/HitContextExtension.cs

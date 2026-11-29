@@ -2,68 +2,62 @@ using System.Runtime.CompilerServices;
 using UnityEngine;
 using UnityEngine.Rendering;
 using EniGUI.Internal;
+using UnityEngine.Assertions;
 
 namespace EniGUI.LowLevel
 {
     public static class GUILowLevel
     {
-        private static GUIContext m_Context;
+        private static GUIDrawContext s_Context;
 
-        private static BatchSet s_BatchSet;
         private static ElementSet s_ElementSet;
         private static TextureSet s_TextureSet;
+        private static BatchSet s_BatchSet;
 
         private static CommandBuffer s_CommandBuffer;
 
-        private static ClipStack s_ClipStack;
+        private static ClipSet s_ClipSet;
         private static IDStack s_IDStack;
 
         private static Matrix4x4 s_Camera;
         private static Material s_Material;
-
-        public static InputState Input => new(m_Context.InputTracker.Current);
-        public static HitState Hit => new(m_Context.HitTracker.Current, m_Context.HitTracker.Ago(1));
-
-        public static void BeginFrame(GUIContext context)
+        
+        public static void Begin(in GUIDrawContext context)
         {
-            m_Context = context;
+            s_Context = context;
 
+            s_CommandBuffer = context.CommandBuffer;
+            
             s_ElementSet = context.ElementSet;
             s_TextureSet = context.TextureSet;
             s_BatchSet = context.BatchSet;
 
-            s_CommandBuffer = context.CommandBuffer;
-
-            s_ClipStack = context.ClipStack;
+            s_ClipSet = context.ClipSet;
             s_IDStack = context.IDStack;
-
-            context.Clear();
-
-            s_CommandBuffer.SetRenderTarget(context.MultipleTexture, context.DummyDepth);
-            s_CommandBuffer.ClearRenderTarget(true, true, Color.clear);
-
+            
+            s_CommandBuffer.SetRenderTarget(s_Context.MultipleTexture, s_Context.DummyDepth);
             s_CommandBuffer.SetGlobalMatrix("GUI_MATRIX_VP", context.ViewProjection);
+
             s_Camera = Matrix4x4.identity;
+            s_Material = null;
         }
-        public static void EndFrame()
+        public static void End()
         {
             Flush();
-            Graphics.ExecuteCommandBuffer(s_CommandBuffer);
-
+            
+            s_ElementSet.Clear();
+            s_TextureSet.Clear();
+            s_BatchSet.Clear();
+            s_ClipSet.Reset();
+            s_IDStack.Reset();
+            
             s_ElementSet = null;
             s_TextureSet = null;
             s_BatchSet = null;
-
-            s_CommandBuffer = null;
-
-            s_ClipStack = null;
+            s_ClipSet = null;
             s_IDStack = null;
+            s_CommandBuffer = null;
         }
-
-        public static bool BeginLayer(int id) { return true; }
-        public static void EndLayer() { }
-
-        public static void RepaintLayer(int id) { }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void BindTexture(Texture texture)
@@ -79,10 +73,16 @@ namespace EniGUI.LowLevel
         public static void UnbindTexture() => s_TextureSet.Unbind();
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void PushClip(Rect rect) => s_ClipStack.Push(rect);
+        public static void BeginIDScope(uint seed) => s_IDStack.BeginScope(seed);
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void PopClip() => s_ClipStack.Pop();
+        public static void EndIDScope() => s_IDStack.EndScope();
+        
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void PushClip(Rect rect) => s_ClipSet.Push(rect);
+        
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void PopClip() => s_ClipSet.Pop();
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static uint PushID(uint id) => s_IDStack.Push(id);
@@ -103,10 +103,10 @@ namespace EniGUI.LowLevel
         {
             if(s_Material == null)
                 s_Material = material;
-
+            
             if (s_Material == material)
                 return;
-
+            
             Flush();
             s_Material = material;
         }
@@ -118,7 +118,7 @@ namespace EniGUI.LowLevel
                 0,
                 0,
                 s_IDStack.Current,
-                s_ClipStack.Current,
+                s_ClipSet.Current,
                 s_TextureSet.CurrentSlot,
                 0);
         }
@@ -129,7 +129,7 @@ namespace EniGUI.LowLevel
                 1,
                 0,
                 s_IDStack.Current,
-                (byte)s_ClipStack.Current,
+                (byte)s_ClipSet.Current,
                 s_TextureSet.CurrentSlot,
                 0);
         }
@@ -140,7 +140,7 @@ namespace EniGUI.LowLevel
                 2,
                 0,
                 s_IDStack.Current,
-                s_ClipStack.Current,
+                s_ClipSet.Current,
                 s_TextureSet.CurrentSlot,
                 0);
         }
@@ -151,7 +151,7 @@ namespace EniGUI.LowLevel
                 3,
                 0,
                 s_IDStack.Current,
-                s_ClipStack.Current,
+                s_ClipSet.Current,
                 s_TextureSet.CurrentSlot,
                 0);
         }
@@ -162,14 +162,14 @@ namespace EniGUI.LowLevel
                 4,
                 0,
                 s_IDStack.Current,
-                s_ClipStack.Current,
+                s_ClipSet.Current,
                 s_TextureSet.CurrentSlot,
                 0);
         }
 
         public static uint PickID(Vector2 pointer)
         {
-            var id = m_Context.ID;
+            var id = s_Context.ID;
 
             var x = (int)pointer.x;
             var y = id.height - 1 - (int)pointer.y;
@@ -194,8 +194,16 @@ namespace EniGUI.LowLevel
 
             s_BatchSet.Split(s_ElementSet.Count, s_Material);
 
-            GUIDrawer.EmitTextures(m_Context.DrawContext);
-            GUIDrawer.EmitDrawCommands(m_Context.DrawContext, s_Camera);
+            GUIDrawer.EmitTextures(s_CommandBuffer, s_TextureSet.Textures);
+            
+            GUIDrawer.EmitDrawCommands(
+                s_Context.ComputeBuffer,
+                s_CommandBuffer,
+                s_Context.MultipleTexture,
+                s_Context.DummyDepth,
+                s_Camera,
+                s_BatchSet.Batches,
+                s_ElementSet.Elements);
 
             s_ElementSet.Clear();
             s_TextureSet.Clear();

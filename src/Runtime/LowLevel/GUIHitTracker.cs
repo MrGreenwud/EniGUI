@@ -2,15 +2,23 @@
 {
     public sealed class GUIHitTracker : RingedHistory<GUIHitTracker.Hit>
     {
-        public struct Hit
+        public readonly struct Hit
         {
-            public uint Hover;
-            public uint Active;
+            public readonly uint Hover;
+            public readonly uint Active;
+            public readonly uint Focus;
+            public readonly uint Clicked;
 
-            public Hit(uint hover, uint active)
+            public Hit(
+                uint hover, 
+                uint active,
+                uint focus,
+                uint clicked)
             {
                 Hover = hover;
                 Active = active;
+                Focus = focus;
+                Clicked = clicked;
             }
         }
 

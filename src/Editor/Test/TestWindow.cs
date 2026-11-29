@@ -1,4 +1,5 @@
 using EniGUI.Editor;
+using EniGUI.LowLevel;
 using EniLife;
 using UnityEngine;
 using UnityEditor;
@@ -9,6 +10,9 @@ namespace EniGUI.Test
     {
         private Material Material;
         private Texture m_TestTexture;
+        
+        private Layer m_Layer;
+        private Layer m_Layer2;
 
         [MenuItem("EniGUI/Test")]
         private static void Open()
@@ -20,12 +24,11 @@ namespace EniGUI.Test
 
         protected override void OnOpen()
         {
-            Material = new (Shader.Find("EniGUI/Default"));
-            Material.hideFlags = HideFlags.DontSave;
-            Material.AutoDispose(Lifetime);
-
             m_TestTexture = Resources.Load<Texture>("Blue-Button-No-Background");
             SwitchDrawMod(DrawMod.Color);
+            
+            m_Layer = Context.AcquireLayer();
+            m_Layer2 = Context.AcquireLayer();
         }
 
         protected override void OnDraw()
@@ -51,18 +54,31 @@ namespace EniGUI.Test
             //GUILowLevel.PushID(300);
             //GUILowLevel.DrawQuad();
             //GUILowLevel.PopID();
-
-            short y = 0;
-            short x = 0;
-
-            uint width = (uint)Screen.width / 8;
-            uint height = (uint)Screen.height / 8;
-
-            if(GUI.Button(new(0, 0, 300, 150), m_TestTexture, 1))
+            
+            if (GUI.BeginLayer(m_Layer))
             {
-                Debug.Log(1);
+                GUILowLevel.SetMaterial(DefaultMaterial);
+                
+                Debug.Log("Layer0");
+                if (GUI.Button(new(0, 0, 300, 150), m_TestTexture, 1))
+                {
+                    Debug.Log(1);
+                }
             }
-
+            GUI.EndLayer();
+            
+            if (GUI.BeginLayer(m_Layer2))
+            {
+                GUILowLevel.SetMaterial(DefaultMaterial);
+                
+                Debug.Log("Layer1");
+                if (GUI.Button(new(150, 50, 300, 150), m_TestTexture, 10))
+                {
+                    Debug.Log(2);
+                }
+            }
+            GUI.EndLayer();
+            
             //for (uint i = 0; i < 100; i++)
             //{
             //    GUI.PushID(i);

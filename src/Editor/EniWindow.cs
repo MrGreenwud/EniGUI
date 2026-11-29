@@ -26,6 +26,7 @@ namespace EniGUI.Editor
         public Vector2 Size { get; private set; }
 
         public Lifetime Lifetime => m_LifetimeHandle.Lifetime;
+        public GUIContext Context => m_Context;
 
         private void OnGUI()
         {
@@ -34,7 +35,8 @@ namespace EniGUI.Editor
 
             Initialize();
             Resize();
-            HandleInput();
+            
+            m_EventHandler.UpdateInput();
             Draw();
         }
 
@@ -51,6 +53,9 @@ namespace EniGUI.Editor
             if (m_LifetimeHandle != null)
                 return;
 
+            wantsMouseMove = true;
+            wantsMouseEnterLeaveWindow = true;
+
             m_LifetimeHandle = EditorLifetime.Global.CreateNested();
             
             GUID = GUID.Generate();
@@ -58,11 +63,18 @@ namespace EniGUI.Editor
             DefaultMaterial = GUI.CreateDefaultMaterial();
             DefaultMaterial.AutoDispose(Lifetime);
 
-            m_Context = new(Matrix4x4.identity, 100, 100, 5000);
-            m_Context.AutoDispose(Lifetime);
-
             m_EventHandler = new();
-
+            
+            m_Context = new(
+                Matrix4x4.identity, 
+                100, 
+                100, 
+                5000,
+                m_EventHandler,
+                m_EventHandler);
+            
+            m_Context.AutoDispose(Lifetime);
+            
             OnOpen();
         }
 
@@ -77,27 +89,14 @@ namespace EniGUI.Editor
             OnResize();
         }
 
-        private void HandleInput()
-        {
-            var e = Event.current;
-
-            m_EventHandler.Handle(e);
-            m_Context.HitTracker.Push(m_EventHandler.CurrentHit);
-
-            if (e.type == EventType.Repaint)
-                m_Context.InputTracker.Push(m_EventHandler.Capture());
-        }
-
         private void Draw()
         {
-            if (Event.current.type != EventType.Repaint)
+            if(Event.current.type != EventType.Repaint)
                 return;
-
-            GUILowLevel.BeginFrame(m_Context);
-            GUILowLevel.SetMaterial(DefaultMaterial);
+            
+            GUI.BeginFrame(m_Context);
             OnDraw();
-            GUILowLevel.ResetID();
-            GUILowLevel.EndFrame();
+            GUI.EndFrame();
 
             Texture image = m_DrawMod switch
             {

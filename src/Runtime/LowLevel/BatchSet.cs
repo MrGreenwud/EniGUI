@@ -22,8 +22,8 @@ namespace EniGUI.Internal
 
         public void Split(int count, Material material)
         {
-            Assert.IsNotNull(material);
-            Assert.IsTrue(count > 0);
+            Assert.IsNotNull(material, "");
+            Assert.IsTrue(count > 0, "");
 
             var batchCount = (count + m_MaxElementPerBatch - 1) / m_MaxElementPerBatch;
 

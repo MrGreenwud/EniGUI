@@ -1,23 +1,70 @@
 ﻿using System;
 using System.Runtime.CompilerServices;
 using EniGUI.LowLevel;
+using Unity.VisualScripting;
 using UnityEngine;
 
 namespace EniGUI.Editor
 {
-    internal class EditorGUIEventHandler
+    internal class EditorGUIEventHandler : 
+        IStateHandler<GUIInputTracker.Input>,
+        IStateHandler<GUIHitTracker.Hit>
     {
         private const int KEY_CODE_COUNT = 680;
         private static GUIKeyCode[] KeyMap;
-
-        private GUIInputTracker.Input m_CurrentInput = new();
         
-        public GUIHitTracker.Hit CurrentHit = new();
+        private GUIInputTracker.Input m_CurrentInput = new();
 
-        public void Handle(Event e)
+        private bool m_HitUpdateRequirement;
+
+        GUIInputTracker.Input IStateHandler<GUIInputTracker.Input>.Handle()
         {
-            bool hitUpdateRequirement = false;
+            var result = m_CurrentInput;
 
+            m_CurrentInput.Pressed.Clear();
+            m_CurrentInput.Released.Clear();
+            m_CurrentInput.PointerDelta = default;
+            m_CurrentInput.Scroll = default;
+
+            return result;
+        }
+
+        GUIHitTracker.Hit IStateHandler<GUIHitTracker.Hit>.Handle()
+        {
+            var e = Event.current;
+            
+            var previousHit = GUI.Hit.Current;
+            var inputState = GUI.Input;
+
+            uint hover = 0;
+            uint active = 0;
+            uint focus = 0;
+            uint clicked = 0;
+            
+            if(e.type != EventType.MouseLeaveWindow)
+            {
+                hover = GUI.PickID(inputState.Pointer);
+                active = previousHit.Active;
+                focus = previousHit.Focus;
+                
+                if(inputState.Held(GUIKeyCode.Mouse0) || inputState.Held(GUIKeyCode.Mouse1))
+                    active = hover;
+
+                if (inputState.Released(GUIKeyCode.Mouse0) || inputState.Released(GUIKeyCode.Mouse1))
+                {
+                    focus = hover;
+                    clicked = active == hover ? hover : 0;
+                    active = 0;
+                }
+            }
+
+            return new(hover, active, focus, clicked);
+        }
+
+        public void UpdateInput()
+        {
+            var e = Event.current;
+            
             switch(e.type)
             {
                 case EventType.MouseDown:
@@ -27,7 +74,7 @@ namespace EniGUI.Editor
                         m_CurrentInput.Pressed.Set(key);
                     m_CurrentInput.Held.Set(key);
                     SetPointer(e.mousePosition);
-                    hitUpdateRequirement = true;
+                    m_HitUpdateRequirement = true;
                     break;
                 }
                 case EventType.MouseUp:
@@ -36,20 +83,20 @@ namespace EniGUI.Editor
                     m_CurrentInput.Released.Set(key);
                     m_CurrentInput.Held.Remove(key);
                     SetPointer(e.mousePosition);
-                    hitUpdateRequirement = true;
+                    m_HitUpdateRequirement = true;
                     break;
                 }
-                case EventType.MouseMove:
                 case EventType.MouseDrag:
+                case EventType.MouseMove:
                 {
                     SetPointer(e.mousePosition);
-                    hitUpdateRequirement = true;
+                    m_HitUpdateRequirement = true;
                     break;
                 }
                 case EventType.ScrollWheel:
                 {
                     m_CurrentInput.Scroll += e.delta;
-                    hitUpdateRequirement = true;
+                    m_HitUpdateRequirement = true;
                     break;
                 }
                 case EventType.KeyDown:
@@ -77,12 +124,12 @@ namespace EniGUI.Editor
                 case EventType.MouseLeaveWindow:
                 {
                     m_CurrentInput.Held.Clear();
-                    hitUpdateRequirement = true;
+                    m_HitUpdateRequirement = true;
                     break;
                 }
                 case EventType.MouseEnterWindow:
                 {
-                    hitUpdateRequirement = true;
+                    m_HitUpdateRequirement = true;
                     break;
                 }
             }
@@ -93,40 +140,8 @@ namespace EniGUI.Editor
             SyncModifier(modifiers, EventModifiers.Shift, GUIKeyCode.LeftShift, GUIKeyCode.RightShift);
             SyncModifier(modifiers, EventModifiers.Alt, GUIKeyCode.LeftAlt, GUIKeyCode.RightAlt);
             SyncModifier(modifiers, EventModifiers.Command, GUIKeyCode.LeftCommand, GUIKeyCode.RightCommand);
-
-            if(hitUpdateRequirement)
-            {
-                if(e.type != EventType.MouseLeaveWindow)
-                {
-                    var id = GUILowLevel.PickID(e.mousePosition);
-
-                    CurrentHit.Hover = id;
-
-                    if (e.type == EventType.MouseDown)
-                        CurrentHit.Active = id;
-                    else if(e.type == EventType.MouseUp)
-                        CurrentHit.Active = 0;
-                }
-                else
-                {
-                    CurrentHit.Hover = 0;
-                    CurrentHit.Active = 0;
-                }
-            }
         }
-
-        public GUIInputTracker.Input Capture()
-        {
-            var result = m_CurrentInput;
-
-            m_CurrentInput.Pressed.Clear();
-            m_CurrentInput.Released.Clear();
-            m_CurrentInput.PointerDelta = default;
-            m_CurrentInput.Scroll = default;
-
-            return result;
-        }
-
+        
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void SyncModifier(EventModifiers modifiers, EventModifiers flag, 
             GUIKeyCode leftKey, GUIKeyCode rightKey)

@@ -1,11 +1,120 @@
+using System;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 using EniGUI.LowLevel;
 using UnityEngine.Assertions;
+using UnityEngine.Rendering;
 
 namespace EniGUI
 {
     public static class GUI
     {
+        private static class Guard
+        {
+            [Conditional("UNITY_ASSERTIONS")]
+            public static void ActiveState(GUIContext context, Layer layer, [CallerMemberName] string caller = null)
+            {
+                ContextActive(context, caller);
+                LayerActive(layer, caller);
+            }
+            
+            [Conditional("UNITY_ASSERTIONS")]
+            public static void ContextArgumentValid(GUIContext context, [CallerMemberName] string caller = null)
+            {
+                if (context == null)
+                    Fail("context is null.", caller);
+            }
+            [Conditional("UNITY_ASSERTIONS")]
+            public static void NoActiveContext(GUIContext context, [CallerMemberName] string caller = null)
+            {
+                if (context != null)
+                {
+                    Fail(
+                        "a frame is already active. " +
+                        "Nested contexts are not supported, " +
+                        "call GUI.EndFrame() first.", 
+                        caller);
+                }
+            }
+            [Conditional("UNITY_ASSERTIONS")]
+            public static void ContextActive(GUIContext context, [CallerMemberName] string caller = null)
+            {
+                if (context == null)
+                    Fail("no active context. Call GUI.BeginFrame(context) first.", caller);
+            }
+            
+            [Conditional("UNITY_ASSERTIONS")]
+            public static void LayerArgumentValid(Layer layer, [CallerMemberName] string caller = null)
+            {
+                if (!layer.Valid)
+                    Fail("layer is invalid (default, released, or from another context).", caller);
+            }
+            [Conditional("UNITY_ASSERTIONS")]
+            public static void NoActiveLayer(Layer layer, [CallerMemberName] string caller = null)
+            {
+                if (layer.Valid)
+                {
+                    Fail(
+                        "a layer is already active. " +
+                         "Nested layers are not supported, " +
+                         "call GUI.EndLayer() first.", 
+                        caller);
+                }
+            }
+            [Conditional("UNITY_ASSERTIONS")]
+            public static void LayerActive(Layer layer, [CallerMemberName] string caller = null)
+            {
+                if (!layer.Valid)
+                    Fail("no active layer. Call it between GUI.BeginLayer and GUI.EndLayer.", caller);
+            }
+
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            private static void Fail(string message, string caller)
+            {
+                throw new InvalidOperationException($"GUI.{caller}: {message}");
+            }
+        }
+
+        private readonly struct LayerPass
+        {
+            public readonly Layer Layer;
+            public readonly bool WasDirty;
+            
+            public static LayerPass Empty => new(Layer.Empty, false);
+            
+            public LayerPass(Layer layer, bool wasDirty)
+            {
+                Layer = layer;
+                WasDirty = wasDirty;
+            }
+        }
+        
+        private static GUIContext s_Context = null;
+
+        private static LayerPass s_LayersPass;
+        private static HitContext s_HitContext;
+        
+        public static InputState Input
+        {
+            get
+            {
+                Guard.ContextActive(s_Context);
+                return new(s_Context.InputTracker.Current);
+            }
+        }
+        public static HitState Hit
+        {
+            get
+            {
+                Guard.ContextActive(s_Context);
+                
+                return new(
+                    s_Context.HitTracker.Current, 
+                    s_Context.HitTracker.Ago(1));
+            }
+        }
+        
         public static Material CreateDefaultMaterial()
         {
             var shader = Shader.Find("EniGUI/Default");
@@ -17,9 +126,81 @@ namespace EniGUI
             };
         }
 
-        public static InputState Input => GUILowLevel.Input;
-        public static HitState Hit => GUILowLevel.Hit;
+        public static void BeginFrame(GUIContext context)
+        {
+            Guard.ContextArgumentValid(context);
+            Guard.NoActiveContext(s_Context);
+            
+            s_Context = context;
+            
+            var dummpyBuffer = s_Context.DummpyBuffer;
+            
+            dummpyBuffer.SetRenderTarget(context.MultipleTexture, context.DummyDepth);
+            dummpyBuffer.ClearRenderTarget(true, true, Color.clear);
+            
+            Graphics.ExecuteCommandBuffer(dummpyBuffer);
+            
+            s_Context.InputTracker.Push(s_Context.InputHandler.Handle());
 
+            s_LayersPass = LayerPass.Empty;
+            s_HitContext = HitContext.Empty;
+        }
+        public static void EndFrame()
+        {
+            Guard.ContextActive(s_Context);
+            
+            HitContextExtension.MarkDirtyLayersIfChanged(
+                s_HitContext, 
+                s_Context.PreviousHitContext);
+            
+            s_Context.PreviousHitContext = s_HitContext;
+            
+            s_Context.HitTracker.Push(s_Context.PreviousHitContext.Hit);
+
+            s_Context.Clear();
+            s_Context = null;
+        }
+
+        public static bool BeginLayer(Layer layer)
+        {
+            Guard.ContextActive(s_Context);
+            
+            s_LayersPass = new(layer, layer.Dirty);
+            
+            if (!s_LayersPass.WasDirty)
+                return false;
+            
+            layer.Buffer.Clear();
+            GUILowLevel.Begin(s_Context.DrawContext(layer));
+            GUILowLevel.BeginIDScope((uint)layer.Index);
+            
+            return true;
+        }
+        public static void EndLayer()
+        {
+            Guard.ActiveState(s_Context, s_LayersPass.Layer);
+
+            if(s_LayersPass.WasDirty)
+            {
+                GUILowLevel.EndIDScope();
+                GUILowLevel.End();
+            }
+            
+            Graphics.ExecuteCommandBuffer(s_LayersPass.Layer.Buffer);
+
+            var hit = s_Context.HitHandler.Handle();
+            s_HitContext = s_HitContext.Accumulate(hit, s_LayersPass.Layer);
+            
+            s_LayersPass.Layer.MarkClear();
+            s_LayersPass = LayerPass.Empty;
+        }
+
+        private static void RepaintAllLayers()
+        {
+            Guard.ContextActive(s_Context);
+            s_Context.MarkAllDirty();
+        }
+        
         public static void Button(ShortRect rect, Texture texture)
         {
             Button(rect, texture, (uint)rect.GetHashCode());
@@ -27,10 +208,16 @@ namespace EniGUI
         
         public static bool Button(ShortRect rect, Texture texture, uint id)
         {
+            Guard.ActiveState(s_Context, s_LayersPass.Layer);
+            
             var hash = GUILowLevel.PushID(id);
-            Image(rect, texture);
+            
+            GUILowLevel.BindTexture(texture);
+            GUILowLevel.DrawQuad(rect);
+            GUILowLevel.UnbindTexture();
+            
             GUILowLevel.PopID();
-
+            
             return Input.Released(GUIKeyCode.Mouse0)
                 && Hit.Hover(hash);
         }
@@ -42,6 +229,8 @@ namespace EniGUI
         
         public static void Image(ShortRect rect, Texture texture)
         {
+            Guard.ActiveState(s_Context, s_LayersPass.Layer);
+            
             GUILowLevel.BindTexture(texture);
             GUILowLevel.DrawQuad(rect);
             GUILowLevel.UnbindTexture();
@@ -49,12 +238,38 @@ namespace EniGUI
 
         public static void PushID(uint id)
         {
+            Guard.ActiveState(s_Context, s_LayersPass.Layer);
             GUILowLevel.PushID(id);
         }
 
         public static void PopID()
         {
+            Guard.ActiveState(s_Context, s_LayersPass.Layer);
             GUILowLevel.PopID();
+        }
+
+        public static uint PickID(Vector2 pointer)
+        {
+            var id = s_Context.ID;
+
+            var x = (int)pointer.x;
+            var y = id.height - 1 - (int)pointer.y;
+
+            if ((uint)x >= (uint)id.width || (uint)y >= (uint)id.height)
+                return 0;
+            
+            var request = AsyncGPUReadback.Request(
+                id, 0, 
+                x, 1, 
+                y, 1, 
+                0, 1);
+            
+            request.WaitForCompletion();
+
+            if(request.hasError)
+                return 0;
+
+            return request.GetData<uint>()[0] & 0xFFFFFu;
         }
     }
 }

@@ -2,6 +2,11 @@
 
 namespace EniGUI
 {
+    public interface IStateHandler<out TState> where TState : struct
+    {
+        public TState Handle();
+    }
+    
     public sealed class GUIInputTracker : RingedHistory<GUIInputTracker.Input>
     {
         public unsafe struct KeySet
