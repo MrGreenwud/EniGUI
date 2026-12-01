@@ -36,7 +36,7 @@ namespace EniGUI.Editor
             Initialize();
             Resize();
             
-            m_EventHandler.UpdateInput();
+            m_EventHandler.UpdateInput((int)Size.y);
             Draw();
         }
 

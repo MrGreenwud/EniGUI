@@ -5,6 +5,7 @@ using UnityEngine;
 using EniGUI.LowLevel;
 using UnityEngine.Assertions;
 using UnityEngine.Rendering;
+using Debug = UnityEngine.Debug;
 
 namespace EniGUI
 {
@@ -218,8 +219,7 @@ namespace EniGUI
             
             GUILowLevel.PopID();
             
-            return Input.Released(GUIKeyCode.Mouse0)
-                && Hit.Hover(hash);
+            return Hit.Clicked(hash);
         }
 
         public static void Text(ShortRect rect, string text)
@@ -253,7 +253,7 @@ namespace EniGUI
             var id = s_Context.ID;
 
             var x = (int)pointer.x;
-            var y = id.height - 1 - (int)pointer.y;
+            var y = (int)pointer.y;
 
             if ((uint)x >= (uint)id.width || (uint)y >= (uint)id.height)
                 return 0;

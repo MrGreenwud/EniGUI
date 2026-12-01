@@ -5,6 +5,9 @@ using UnityEngine.UI;
 
 namespace EniGUI
 {
+    //RuntimeGUIInputHandler
+    //RuntimeGUIHitHandler
+    
     public class GameWindowDrawTest : MonoBehaviour
     {
         [SerializeField] private RawImage m_RawImage;
@@ -28,8 +31,8 @@ namespace EniGUI
                 1, 
                 1, 
                 5000,
-                null,
-                null);
+                new LegacyRuntimeGUIInputHandler(),
+                new GUIHitHandler());
             
             m_Context.Resize((uint)Screen.width, (uint)Screen.height);
             m_Context.AutoDispose(RuntimeLifetime.Global);
@@ -51,6 +54,7 @@ namespace EniGUI
             
             GUI.BeginFrame(m_Context);
             
+            //m_Layer.MarkDirty();
             if (GUI.BeginLayer(m_Layer))
             {
                 short y = startPos;
@@ -81,37 +85,34 @@ namespace EniGUI
 
                 for (uint i = 0; i < 500; i++)
                 {
-                    if (i == 250)
-                    {
+                    //if (i == 250)
+                    //{
                         //GUILowLevel.SetCamera(Matrix4x4.identity); // Flush: первая половина уходит в cmd, ElementSet очищается
                         //x = 2000;                                  // вторая половина в другом месте экрана
-                    }
+                    //}
 
-                    var r = Random.Range(0, 250000);
+                    //var r = Random.Range(0, 250000);
                     
-                    GUI.PushID(i);
                     for (int j = 0; j < 500; j++)
                     {
-                        var texture = i*j < r ? m_TestTexture2 : m_TestTexture;
+                        //var texture = i*j < r ? m_TestTexture2 : m_TestTexture;
                         
-                        GUI.Button(new ShortRect(x, y, 8, 8), texture, (uint)(i + j));
-                        //GUILowLevel.DrawQuad(new ShortRect(x, y, 8, 8));
+                        if(GUI.Button(new ShortRect(x, y, 8, 8), m_TestTexture, (uint)(i + j)))
+                            Debug.Log(i*j);
+                        
                         y += 8;
                     }
-                    GUI.PopID();
 
                     y = 0;
                     x += 8;
                 }
-
-                GUILowLevel.ResetID();
-                //GUILowLevel.EndFrame();
 
                 timer = 0;
             }
             GUI.EndLayer();
             
             GUI.EndFrame();
+            
         }
     }
 }

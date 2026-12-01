@@ -1,7 +1,5 @@
 ﻿using System;
 using System.Runtime.CompilerServices;
-using EniGUI.LowLevel;
-using Unity.VisualScripting;
 using UnityEngine;
 
 namespace EniGUI.Editor
@@ -61,7 +59,7 @@ namespace EniGUI.Editor
             return new(hover, active, focus, clicked);
         }
 
-        public void UpdateInput()
+        public void UpdateInput(int windowHeight)
         {
             var e = Event.current;
             
@@ -73,7 +71,7 @@ namespace EniGUI.Editor
                     if (!m_CurrentInput.Held.Has(key))
                         m_CurrentInput.Pressed.Set(key);
                     m_CurrentInput.Held.Set(key);
-                    SetPointer(e.mousePosition);
+                    SetPointer(e.mousePosition, windowHeight);
                     m_HitUpdateRequirement = true;
                     break;
                 }
@@ -82,14 +80,14 @@ namespace EniGUI.Editor
                     var key = MouseKey(e.button);
                     m_CurrentInput.Released.Set(key);
                     m_CurrentInput.Held.Remove(key);
-                    SetPointer(e.mousePosition);
+                    SetPointer(e.mousePosition, windowHeight);
                     m_HitUpdateRequirement = true;
                     break;
                 }
                 case EventType.MouseDrag:
                 case EventType.MouseMove:
                 {
-                    SetPointer(e.mousePosition);
+                    SetPointer(e.mousePosition, windowHeight);
                     m_HitUpdateRequirement = true;
                     break;
                 }
@@ -170,8 +168,10 @@ namespace EniGUI.Editor
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void SetPointer(Vector2 position)
+        private void SetPointer(Vector2 position, int windowHeight)
         {
+            position.y = windowHeight - 1 - position.y;
+            
             m_CurrentInput.PointerDelta += position - m_CurrentInput.Pointer;
             m_CurrentInput.Pointer = position;
         }
