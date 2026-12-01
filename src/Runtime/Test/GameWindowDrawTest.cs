@@ -7,7 +7,7 @@ namespace EniGUI
 {
     //RuntimeGUIInputHandler
     //RuntimeGUIHitHandler
-    
+
     public class GameWindowDrawTest : MonoBehaviour
     {
         [SerializeField] private RawImage m_RawImage;
@@ -26,12 +26,18 @@ namespace EniGUI
 
         private void Awake()
         {
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+            var backend = RuntimeInputHandler.Backend.New;
+#else
+            var backend = RuntimeInputHandler.Backend.Legacy;
+#endif
+            
             m_Context = new(
                 Matrix4x4.identity,
                 1, 
                 1, 
                 5000,
-                new LegacyRuntimeGUIInputHandler(),
+                RuntimeInputHandler.Create(backend),
                 new GUIHitHandler());
             
             m_Context.Resize((uint)Screen.width, (uint)Screen.height);
@@ -97,7 +103,7 @@ namespace EniGUI
                     {
                         //var texture = i*j < r ? m_TestTexture2 : m_TestTexture;
                         
-                        if(GUI.Button(new ShortRect(x, y, 8, 8), m_TestTexture, (uint)(i + j)))
+                        if(GUI.Button(new ShortRect(x, y, 8, 8), m_TestTexture2, (uint)(i + j)))
                             Debug.Log(i*j);
                         
                         y += 8;

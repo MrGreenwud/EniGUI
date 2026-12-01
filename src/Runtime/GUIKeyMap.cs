@@ -1,27 +1,41 @@
 ﻿using System.Runtime.CompilerServices;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace EniGUI
 {
     public static class GUIKeyMap
     {
         private const int KEY_CODE_COUNT = 680;
-        private static GUIKeyCode[] s_KeyMap;
+        
+        private static GUIKeyCode[] s_LegacyKeyMap;
+        private static GUIKeyCode[] s_NewKeyMap;
 
         public static GUIKeyCode Resolve(KeyCode key)
         {
-            s_KeyMap ??= BuildKeyMap();
+            s_LegacyKeyMap ??= BuildLegacyKeyMap();
 
             var index = (int)key;
             
-            if ((uint)index >= (uint)s_KeyMap.Length)
+            if ((uint)index >= (uint)s_LegacyKeyMap.Length)
                 return GUIKeyCode.None;
             
-            return s_KeyMap[index];
+            return s_LegacyKeyMap[index];
+        }
+        public static GUIKeyCode Resolve(Key key)
+        {
+            s_NewKeyMap ??= BuildNewKeyMap();
+
+            var index = (int)key;
+            
+            if ((uint)index >= (uint)s_NewKeyMap.Length)
+                return GUIKeyCode.None;
+            
+            return s_NewKeyMap[index];
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static GUIKeyCode[] BuildKeyMap()
+        private static GUIKeyCode[] BuildLegacyKeyMap()
         {
             GUIKeyCode[] map = new GUIKeyCode[KEY_CODE_COUNT];
 
@@ -220,6 +234,149 @@ namespace EniGUI
             map[(int)KeyCode.JoystickButton17] = GUIKeyCode.JoystickButton17;
             map[(int)KeyCode.JoystickButton18] = GUIKeyCode.JoystickButton18;
             map[(int)KeyCode.JoystickButton19] = GUIKeyCode.JoystickButton19;
+
+            return map;
+        }
+
+        private static GUIKeyCode[] BuildNewKeyMap()
+        {
+            GUIKeyCode[] map = new GUIKeyCode[KEY_CODE_COUNT];
+
+            // --- None ---
+            map[(int)Key.None] = GUIKeyCode.None;
+
+            // --- Main keys ---
+            map[(int)Key.Space] = GUIKeyCode.Space;
+            map[(int)Key.Enter] = GUIKeyCode.Return;
+            map[(int)Key.Tab] = GUIKeyCode.Tab;
+            map[(int)Key.Escape] = GUIKeyCode.Escape;
+            map[(int)Key.Pause] = GUIKeyCode.Pause;
+            map[(int)Key.Backspace] = GUIKeyCode.Backspace;
+            map[(int)Key.Delete] = GUIKeyCode.Delete;
+
+            // --- Simbol ---
+            map[(int)Key.Backquote] = GUIKeyCode.BackQuote;
+            map[(int)Key.Quote] = GUIKeyCode.Quote;
+            map[(int)Key.Semicolon] = GUIKeyCode.Semicolon;
+            map[(int)Key.Comma] = GUIKeyCode.Comma;
+            map[(int)Key.Period] = GUIKeyCode.Period;
+            map[(int)Key.Slash] = GUIKeyCode.Slash;
+            map[(int)Key.Backslash] = GUIKeyCode.Backslash;
+            map[(int)Key.LeftBracket] = GUIKeyCode.LeftBracket;
+            map[(int)Key.RightBracket] = GUIKeyCode.RightBracket;
+            map[(int)Key.Minus] = GUIKeyCode.Minus;
+            map[(int)Key.Equals] = GUIKeyCode.Equals;
+
+            // --- Numbers ---
+            map[(int)Key.Digit0] = GUIKeyCode.Alpha0;
+            map[(int)Key.Digit1] = GUIKeyCode.Alpha1;
+            map[(int)Key.Digit2] = GUIKeyCode.Alpha2;
+            map[(int)Key.Digit3] = GUIKeyCode.Alpha3;
+            map[(int)Key.Digit4] = GUIKeyCode.Alpha4;
+            map[(int)Key.Digit5] = GUIKeyCode.Alpha5;
+            map[(int)Key.Digit6] = GUIKeyCode.Alpha6;
+            map[(int)Key.Digit7] = GUIKeyCode.Alpha7;
+            map[(int)Key.Digit8] = GUIKeyCode.Alpha8;
+            map[(int)Key.Digit9] = GUIKeyCode.Alpha9;
+
+            // --- Laters ---
+            map[(int)Key.A] = GUIKeyCode.A;
+            map[(int)Key.B] = GUIKeyCode.B;
+            map[(int)Key.C] = GUIKeyCode.C;
+            map[(int)Key.D] = GUIKeyCode.D;
+            map[(int)Key.E] = GUIKeyCode.E;
+            map[(int)Key.F] = GUIKeyCode.F;
+            map[(int)Key.G] = GUIKeyCode.G;
+            map[(int)Key.H] = GUIKeyCode.H;
+            map[(int)Key.I] = GUIKeyCode.I;
+            map[(int)Key.J] = GUIKeyCode.J;
+            map[(int)Key.K] = GUIKeyCode.K;
+            map[(int)Key.L] = GUIKeyCode.L;
+            map[(int)Key.M] = GUIKeyCode.M;
+            map[(int)Key.N] = GUIKeyCode.N;
+            map[(int)Key.O] = GUIKeyCode.O;
+            map[(int)Key.P] = GUIKeyCode.P;
+            map[(int)Key.Q] = GUIKeyCode.Q;
+            map[(int)Key.R] = GUIKeyCode.R;
+            map[(int)Key.S] = GUIKeyCode.S;
+            map[(int)Key.T] = GUIKeyCode.T;
+            map[(int)Key.U] = GUIKeyCode.U;
+            map[(int)Key.V] = GUIKeyCode.V;
+            map[(int)Key.W] = GUIKeyCode.W;
+            map[(int)Key.X] = GUIKeyCode.X;
+            map[(int)Key.Y] = GUIKeyCode.Y;
+            map[(int)Key.Z] = GUIKeyCode.Z;
+
+            // --- Numpad ---
+            map[(int)Key.Numpad0] = GUIKeyCode.Keypad0;
+            map[(int)Key.Numpad1] = GUIKeyCode.Keypad1;
+            map[(int)Key.Numpad2] = GUIKeyCode.Keypad2;
+            map[(int)Key.Numpad3] = GUIKeyCode.Keypad3;
+            map[(int)Key.Numpad4] = GUIKeyCode.Keypad4;
+            map[(int)Key.Numpad5] = GUIKeyCode.Keypad5;
+            map[(int)Key.Numpad6] = GUIKeyCode.Keypad6;
+            map[(int)Key.Numpad7] = GUIKeyCode.Keypad7;
+            map[(int)Key.Numpad8] = GUIKeyCode.Keypad8;
+            map[(int)Key.Numpad9] = GUIKeyCode.Keypad9;
+            map[(int)Key.NumpadPeriod] = GUIKeyCode.KeypadPeriod;
+            map[(int)Key.NumpadDivide] = GUIKeyCode.KeypadDivide;
+            map[(int)Key.NumpadMultiply] = GUIKeyCode.KeypadMultiply;
+            map[(int)Key.NumpadMinus] = GUIKeyCode.KeypadMinus;
+            map[(int)Key.NumpadPlus] = GUIKeyCode.KeypadPlus;
+            map[(int)Key.NumpadEnter] = GUIKeyCode.KeypadEnter;
+            map[(int)Key.NumpadEquals] = GUIKeyCode.KeypadEquals;
+
+            // --- Navigation ---
+            map[(int)Key.UpArrow] = GUIKeyCode.UpArrow;
+            map[(int)Key.DownArrow] = GUIKeyCode.DownArrow;
+            map[(int)Key.RightArrow] = GUIKeyCode.RightArrow;
+            map[(int)Key.LeftArrow] = GUIKeyCode.LeftArrow;
+            map[(int)Key.Insert] = GUIKeyCode.Insert;
+            map[(int)Key.Home] = GUIKeyCode.Home;
+            map[(int)Key.End] = GUIKeyCode.End;
+            map[(int)Key.PageUp] = GUIKeyCode.PageUp;
+            map[(int)Key.PageDown] = GUIKeyCode.PageDown;
+
+            // --- Func ---
+            map[(int)Key.F1] = GUIKeyCode.F1;
+            map[(int)Key.F2] = GUIKeyCode.F2;
+            map[(int)Key.F3] = GUIKeyCode.F3;
+            map[(int)Key.F4] = GUIKeyCode.F4;
+            map[(int)Key.F5] = GUIKeyCode.F5;
+            map[(int)Key.F6] = GUIKeyCode.F6;
+            map[(int)Key.F7] = GUIKeyCode.F7;
+            map[(int)Key.F8] = GUIKeyCode.F8;
+            map[(int)Key.F9] = GUIKeyCode.F9;
+            map[(int)Key.F10] = GUIKeyCode.F10;
+            map[(int)Key.F11] = GUIKeyCode.F11;
+            map[(int)Key.F12] = GUIKeyCode.F12;
+            map[(int)Key.F13] = GUIKeyCode.F13;
+            map[(int)Key.F14] = GUIKeyCode.F14;
+            map[(int)Key.F15] = GUIKeyCode.F15;
+            map[(int)Key.F16] = GUIKeyCode.F16;
+            map[(int)Key.F17] = GUIKeyCode.F17;
+            map[(int)Key.F18] = GUIKeyCode.F18;
+            map[(int)Key.F19] = GUIKeyCode.F19;
+            map[(int)Key.F20] = GUIKeyCode.F20;
+            map[(int)Key.F21] = GUIKeyCode.F21;
+            map[(int)Key.F22] = GUIKeyCode.F22;
+            map[(int)Key.F23] = GUIKeyCode.F23;
+            map[(int)Key.F24] = GUIKeyCode.F24;
+
+            // --- Системные / модификаторы ---
+            map[(int)Key.NumLock] = GUIKeyCode.Numlock;
+            map[(int)Key.CapsLock] = GUIKeyCode.CapsLock;
+            map[(int)Key.ScrollLock] = GUIKeyCode.ScrollLock;
+            map[(int)Key.LeftShift] = GUIKeyCode.LeftShift;
+            map[(int)Key.RightShift] = GUIKeyCode.RightShift;
+            map[(int)Key.LeftCtrl] = GUIKeyCode.LeftControl;
+            map[(int)Key.RightCtrl] = GUIKeyCode.RightControl;
+            map[(int)Key.LeftAlt] = GUIKeyCode.LeftAlt;
+            map[(int)Key.RightAlt] = GUIKeyCode.RightAlt;
+            map[(int)Key.LeftMeta] = GUIKeyCode.LeftCommand;
+            map[(int)Key.RightMeta] = GUIKeyCode.RightCommand;
+            map[(int)Key.ContextMenu] = GUIKeyCode.Menu;
+            map[(int)Key.PrintScreen] = GUIKeyCode.Print;
 
             return map;
         }
