@@ -111,6 +111,7 @@ namespace EniGUI
         internal readonly ElementSet ElementSet;
         internal readonly TextureSet TextureSet;
         internal readonly BatchSet BatchSet;
+        internal readonly DrawCommandSet DrawCommandSet;
 
         internal readonly IDStack IDStack;
         internal readonly ClipSet ClipSet;
@@ -139,6 +140,7 @@ namespace EniGUI
             ElementSet, 
             TextureSet,
             BatchSet,
+            DrawCommandSet,
             ClipSet,
             IDStack);
 
@@ -159,7 +161,8 @@ namespace EniGUI
             ElementSet = new();
             TextureSet = new();
             BatchSet = new(maxElementCountPerBatch);
-
+            DrawCommandSet = new();
+            
             IDStack = new();
             ClipSet = new();
 
@@ -256,6 +259,7 @@ namespace EniGUI.LowLevel
         public readonly ElementSet ElementSet;
         public readonly TextureSet TextureSet;
         public readonly BatchSet BatchSet;
+        public readonly DrawCommandSet DrawCommandSet;
 
         public readonly ClipSet ClipSet;
         public readonly IDStack IDStack;
@@ -271,6 +275,7 @@ namespace EniGUI.LowLevel
             ElementSet elementSet,
             TextureSet textureSet,
             BatchSet batchSet,
+            DrawCommandSet drawCommandSet, 
             ClipSet clipSet,
             IDStack idStack)
         {
@@ -287,6 +292,7 @@ namespace EniGUI.LowLevel
             ElementSet = elementSet;
             TextureSet = textureSet;
             BatchSet = batchSet;
+            DrawCommandSet = drawCommandSet;
             
             ClipSet = clipSet;
             IDStack = idStack;

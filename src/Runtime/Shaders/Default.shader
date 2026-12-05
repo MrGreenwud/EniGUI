@@ -38,19 +38,6 @@ Shader "EniGUI/Default"
 
             float4x4 GUI_MATRIX_VP;
             
-            //struct element
-            //{
-            //    uint posMax;
-            //    uint posMin;
-
-            //    uint uvMin;
-            //    uint uvMax;
-
-            //    uint id;
-            //    uint meta;
-            //    uint metaParams;
-            //};
-
             struct element
             {
                 uint posMax;
@@ -140,6 +127,23 @@ Shader "EniGUI/Default"
                 float4 color : SV_Target0;
                 float4 id    : SV_Target1;
             };
+            
+            float4 GetTexture(uint id, float2 uv)
+            {
+                switch (id)
+                {
+                    case 0: return tex2D(TEX0, uv);
+                    case 1: return tex2D(TEX1, uv);
+                    case 2: return tex2D(TEX2, uv);
+                    case 3: return tex2D(TEX3, uv);
+                    case 4: return tex2D(TEX4, uv);
+                    case 5: return tex2D(TEX5, uv);
+                    case 6: return tex2D(TEX6, uv);
+                    case 7: return tex2D(TEX7, uv);
+                }
+
+                return float4(0, 0, 0, 0);
+            }
 
             outFrag frag (v2f i) : SV_Target0
             {
@@ -147,24 +151,27 @@ Shader "EniGUI/Default"
 
                 uint tex = (i.meta1 >> 20) & 0xF;
 
+                uint type = (i.meta0 >> 28) & 0xFu;
                 float4 c = float4(1.0, 1.0, 1.0, 1.0);
 
-                switch(tex)
+                if (type == 2u)
                 {
-                    case 0: c = tex2D(TEX0, i.uv); break;
-                    case 1: c = tex2D(TEX1, i.uv); break;
-                    case 2: c = tex2D(TEX2, i.uv); break;
-                    case 3: c = tex2D(TEX3, i.uv); break;
-                    case 4: c = tex2D(TEX4, i.uv); break;
-                    case 5: c = tex2D(TEX5, i.uv); break;
-                    case 6: c = tex2D(TEX6, i.uv); break;
-                    case 7: c = tex2D(TEX7, i.uv); break;
+                    float sdf = GetTexture(tex, i.uv).a;
+                    float softness = fwidth(sdf);
+                    
+                    float alpha = smoothstep(0.5 - softness,0.5 + softness, sdf);
+                    
+                    c = float4(1, 1, 1, alpha);
+                }
+                else
+                {
+                    c = GetTexture(tex, i.uv);
                 }
 
                 o.color = c;
 
                 uint id = i.meta0 & 0xFFFFF;
-                if (c.a < 0.5) discard;
+                //if (c.a < 0.001f) discard;
 
                 uint r = id & 0xFFFF;
                 uint g = id >> 16;

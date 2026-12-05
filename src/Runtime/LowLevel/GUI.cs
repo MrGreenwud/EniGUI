@@ -5,7 +5,7 @@ using UnityEngine;
 using EniGUI.LowLevel;
 using UnityEngine.Assertions;
 using UnityEngine.Rendering;
-using Debug = UnityEngine.Debug;
+using UnityEngine.TextCore.Text;
 
 namespace EniGUI
 {
@@ -222,9 +222,9 @@ namespace EniGUI
             return Hit.Clicked(hash);
         }
 
-        public static void Text(ShortRect rect, string text)
+        public static void Text(ShortRect rect, ReadOnlySpan<char> text, GUIFontAsset font, float scale)
         {
-            GUILowLevel.DrawText(rect, text);
+            GUILowLevel.DrawText(rect.X, rect.Y, text, font, Vector2.one * scale);
         }
         
         public static void Image(ShortRect rect, Texture texture)
@@ -265,7 +265,7 @@ namespace EniGUI
                 0, 1);
             
             request.WaitForCompletion();
-
+            
             if(request.hasError)
                 return 0;
 

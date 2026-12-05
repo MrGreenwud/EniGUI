@@ -1,11 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 using UnityEngine.Rendering;
 using EniGUI.Internal;
-using UnityEngine.Assertions;
+using UnityEngine.TextCore.LowLevel;
+using UnityEngine.TextCore.Text;
 
 namespace EniGUI.LowLevel
 {
+    public sealed class DrawCommandSet
+    {
+        private readonly List<DrawCommand> m_Commands = new();
+
+        public IReadOnlyList<DrawCommand> Commands => m_Commands;
+
+        public void Add(TextureBindings textures, Matrix4x4 camera, Material material, int batchOffset, int batchCount)
+        {
+            m_Commands.Add(new DrawCommand(textures, camera, material, batchOffset, batchCount));
+        }
+
+        public void Clear()
+        {
+            m_Commands.Clear();
+        }
+    }
+
+    [CreateAssetMenu(menuName = "EniGUI/GUI Font Asset")]
+    public sealed class GUIFontAsset : ScriptableObject
+    {
+        [SerializeField] private FontAsset m_TextCoreFontAsset;
+
+        private static readonly FieldInfo s_LookupField = typeof(FontFeatureTable)
+            .GetField("m_GlyphPairAdjustmentRecordLookup", BindingFlags.NonPublic | BindingFlags.Instance); 
+        
+        private static readonly MethodInfo s_ReadDefinitionMethod = typeof(FontAsset).GetMethod(
+            "ReadFontAssetDefinition",
+            BindingFlags.NonPublic | BindingFlags.Instance );
+        
+        [NonSerialized] private bool m_IsInitialized;
+        [NonSerialized] private Dictionary<uint, GlyphPairAdjustmentRecord> m_GlyphPairAdjustmentRecords;
+        
+        public FontAsset TextCoreFontAsset => m_TextCoreFontAsset;
+
+        public GlyphPairAdjustmentRecord GetGlyphPairAdjustmentRecord(char first, char second)
+        {
+            var charTable = m_TextCoreFontAsset.characterLookupTable;
+
+            if (charTable != null &&
+                charTable.TryGetValue(first, out var firstChar) &&
+                charTable.TryGetValue(second, out var secondChar))
+            {
+                uint pairKey = (secondChar.glyphIndex << 16) | (firstChar.glyphIndex & 0xFFFF);
+                return GetGlyphPairAdjustmentRecord(pairKey);
+            }
+
+            return default;
+        }
+        
+        public GlyphPairAdjustmentRecord GetGlyphPairAdjustmentRecord(uint pair)
+        {
+            Init();
+
+            if (!m_GlyphPairAdjustmentRecords.TryGetValue(pair, out GlyphPairAdjustmentRecord record))
+                record = default;
+            
+            return record;
+        }
+
+        private void Init()
+        {
+            if(m_IsInitialized)
+                return;
+
+            m_IsInitialized = true;
+            
+            if(m_TextCoreFontAsset == null)
+                return;
+            
+            if(s_LookupField == null)
+                return;
+            
+            if(m_TextCoreFontAsset.fontFeatureTable == null)
+                s_ReadDefinitionMethod?.Invoke(m_TextCoreFontAsset, null);
+
+            m_GlyphPairAdjustmentRecords = m_TextCoreFontAsset.fontFeatureTable != null
+                ? s_LookupField.GetValue(m_TextCoreFontAsset.fontFeatureTable)
+                    as Dictionary<uint, GlyphPairAdjustmentRecord>
+                : new();
+        }
+    }
+    
     public static class GUILowLevel
     {
         private static GUIDrawContext s_Context;
@@ -21,6 +107,8 @@ namespace EniGUI.LowLevel
 
         private static Matrix4x4 s_Camera;
         private static Material s_Material;
+
+        private static DrawCommandSet s_DrawCommandSet;
         
         public static void Begin(in GUIDrawContext context)
         {
@@ -31,6 +119,7 @@ namespace EniGUI.LowLevel
             s_ElementSet = context.ElementSet;
             s_TextureSet = context.TextureSet;
             s_BatchSet = context.BatchSet;
+            s_DrawCommandSet = context.DrawCommandSet;
 
             s_ClipSet = context.ClipSet;
             s_IDStack = context.IDStack;
@@ -45,9 +134,29 @@ namespace EniGUI.LowLevel
         {
             Flush();
             
+            var batches = s_BatchSet.Batches;
+            var elements = s_ElementSet.RawElements;
+            
+            foreach (var command in s_DrawCommandSet.Commands)
+            {
+                GUIDrawer.EmitTextures(s_CommandBuffer, command.Textures);
+
+                GUIDrawer.EmitDrawCommands(
+                    s_Context.ComputeBuffer,
+                    s_CommandBuffer,
+                    command.Camera,
+                    command.Material,
+                    batches.Slice(
+                        command.BatchOffset, 
+                        command.BatchCount),
+                    elements);
+            }
+            
             s_ElementSet.Clear();
             s_TextureSet.Clear();
             s_BatchSet.Clear();
+            s_DrawCommandSet.Clear();
+            
             s_ClipSet.Reset();
             s_IDStack.Reset();
             
@@ -115,6 +224,7 @@ namespace EniGUI.LowLevel
         {
             s_ElementSet.Add(
                 rect,
+                UVRect.One,
                 0,
                 0,
                 s_IDStack.Current,
@@ -122,10 +232,12 @@ namespace EniGUI.LowLevel
                 s_TextureSet.CurrentSlot,
                 0);
         }
+        
         public static void DrawRoundedQuad(ShortRect rect)
         {
             s_ElementSet.Add(
                 rect,
+                UVRect.One,
                 1,
                 0,
                 s_IDStack.Current,
@@ -133,21 +245,31 @@ namespace EniGUI.LowLevel
                 s_TextureSet.CurrentSlot,
                 0);
         }
-        public static void DrawText(ShortRect rect, string text)
+        
+        public static void DrawText(
+            short x, short baselineY, 
+            ReadOnlySpan<char> text, 
+            GUIFontAsset font,
+            Vector2 scale)
         {
-            s_ElementSet.Add(
-                rect,
-                2,
-                0,
-                s_IDStack.Current,
-                s_ClipSet.Current,
-                s_TextureSet.CurrentSlot,
-                0);
+            DrawText(x, baselineY, text, font, scale, default, default);
         }
+        
+        public static void DrawText(
+            short x, short baselineY,
+            ReadOnlySpan<char> text, 
+            GUIFontAsset font,
+            ReadOnlySpan<Vector2> scales,
+            ReadOnlySpan<Vector2> offsets)
+        {
+            DrawText(x, baselineY, text, font, default, scales, offsets);
+        }
+        
         public static void DrawLine(ShortRect rect)
         {
             s_ElementSet.Add(
                 rect,
+                UVRect.One,
                 3,
                 0,
                 s_IDStack.Current,
@@ -159,6 +281,7 @@ namespace EniGUI.LowLevel
         {
             s_ElementSet.Add(
                 rect,
+                UVRect.One,
                 4,
                 0,
                 s_IDStack.Current,
@@ -187,27 +310,89 @@ namespace EniGUI.LowLevel
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void DrawText(
+            short x, short baselineY, 
+            ReadOnlySpan<char> text, 
+            GUIFontAsset font, 
+            Vector2 scale, 
+            ReadOnlySpan<Vector2> scales, 
+            ReadOnlySpan<Vector2> offsets)
+        {
+            var xPos = (float)x;
+            
+            for(var i = 0; i < text.Length; i++)
+            {
+                var character = text[i];
+
+                var glyphValueRecord = 
+                    i + 1 < text.Length 
+                        ? font.GetGlyphPairAdjustmentRecord(text[i], text[i + 1]).firstAdjustmentRecord.glyphValueRecord
+                        : default;
+                
+                if(!font.TextCoreFontAsset.characterLookupTable.TryGetValue(character, out var entry))
+                    continue;
+
+                var glyph = entry.glyph;
+                
+                var metrics = glyph.metrics;
+                var atlas = font.TextCoreFontAsset.atlasTextures[glyph.atlasIndex];
+                
+                var characterScale = scales.Length == 0 ? scale : scales[i];
+                var characterOffset = offsets.Length == 0 ? Vector2.zero : offsets[i];
+                
+                var scaleX = characterScale.x / atlas.width;
+                var scaleY =  characterScale.y / atlas.height;
+                
+                var offsetX = characterOffset.x;
+                var offsetY = characterOffset.y;
+                
+                var glyphUV = glyph.glyphRect.ToUVRect(atlas.width, atlas.height);
+                
+                BindTexture(atlas);
+                
+                var w = metrics.width * scaleX;
+                var h = metrics.height * scaleY;
+                
+                var glyphRect = new ShortRect(
+                    (short)(xPos + metrics.horizontalBearingX * scaleX + offsetX), 
+                    (short)(baselineY - metrics.horizontalBearingY * scaleY + offsetY),
+                    (short)w, 
+                    (short)h);
+                
+                s_ElementSet.Add(
+                    glyphRect,
+                    glyphUV,
+                    2,
+                    0,
+                    s_IDStack.Current,
+                    s_ClipSet.Current,
+                    s_TextureSet.CurrentSlot,
+                    0);
+                
+                UnbindTexture();
+                
+                xPos += (metrics.horizontalAdvance + glyphValueRecord.xAdvance) * scaleX;
+            }
+        }
+        
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void Flush()
         {
             if (s_ElementSet.Count == 0)
                 return;
 
-            s_BatchSet.Split(s_ElementSet.Count, s_Material);
+            var batchOffset = s_BatchSet.Count;
+            s_BatchSet.Split(s_ElementSet.Count);
 
-            GUIDrawer.EmitTextures(s_CommandBuffer, s_TextureSet.Textures);
-            
-            GUIDrawer.EmitDrawCommands(
-                s_Context.ComputeBuffer,
-                s_CommandBuffer,
-                s_Context.MultipleTexture,
-                s_Context.DummyDepth,
-                s_Camera,
-                s_BatchSet.Batches,
-                s_ElementSet.Elements);
-
-            s_ElementSet.Clear();
+            var textures = s_TextureSet.CaptureBindings();
             s_TextureSet.Clear();
-            s_BatchSet.Clear();
+            
+            s_DrawCommandSet.Add(
+                textures, 
+                s_Camera, 
+                s_Material, 
+                batchOffset,
+                s_BatchSet.Count - batchOffset);
         }
     }
 }

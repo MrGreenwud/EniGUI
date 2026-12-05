@@ -24,7 +24,7 @@ namespace EniGUI.Test
 
         protected override void OnOpen()
         {
-            m_TestTexture = Resources.Load<Texture>("Blue-Button-No-Background");
+            m_TestTexture = Resources.Load<Texture>("TestBlueButton");
             SwitchDrawMod(DrawMod.Color);
             
             m_Layer = Context.AcquireLayer();

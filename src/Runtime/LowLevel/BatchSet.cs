@@ -20,9 +20,8 @@ namespace EniGUI.Internal
             m_MaxElementPerBatch = maxElementPerBatch;
         }
 
-        public void Split(int count, Material material)
+        public void Split(int count)
         {
-            Assert.IsNotNull(material, "");
             Assert.IsTrue(count > 0, "");
 
             var batchCount = (count + m_MaxElementPerBatch - 1) / m_MaxElementPerBatch;
@@ -35,7 +34,7 @@ namespace EniGUI.Internal
             for (var i = 0; i < batchCount; i++)
             {
                 var batchSize = Math.Min(m_MaxElementPerBatch, count);
-                m_Batches[Count++] = new(material, offset, batchSize);
+                m_Batches[Count++] = new(offset, batchSize);
                 offset += batchSize;
                 count -= batchSize;
             }
