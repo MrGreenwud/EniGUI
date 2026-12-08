@@ -108,6 +108,7 @@ namespace EniGUI
         internal readonly CommandBuffer DummpyBuffer;
         internal readonly ComputeBuffer ComputeBuffer;
 
+        internal readonly TextLineSet TextLineSet;
         internal readonly ElementSet ElementSet;
         internal readonly TextureSet TextureSet;
         internal readonly BatchSet BatchSet;
@@ -158,6 +159,7 @@ namespace EniGUI
             DummpyBuffer = new CommandBuffer {  name = $"EniGUI Dummpy Buffer" };
             ComputeBuffer = new(maxElementCountPerBatch, UnsafeUtility.SizeOf<UIElement>());
 
+            TextLineSet = new();
             ElementSet = new();
             TextureSet = new();
             BatchSet = new(maxElementCountPerBatch);

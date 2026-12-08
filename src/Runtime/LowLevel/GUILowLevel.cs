@@ -250,9 +250,23 @@ namespace EniGUI.LowLevel
             short x, short baselineY, 
             ReadOnlySpan<char> text, 
             GUIFontAsset font,
-            Vector2 scale)
+            Vector2 scale,
+            float characterSpacing,
+            float wordSpacing)
         {
-            DrawText(x, baselineY, text, font, scale, default, default);
+            DrawText(x, baselineY, text, font, scale, default, default, characterSpacing, wordSpacing);
+        }
+        
+        public static void DrawText(
+            short x, short baselineY, 
+            ReadOnlySpan<char> text, 
+            GUIFontAsset font,
+            Vector2 scale,
+            ReadOnlySpan<Vector2> offsets,
+            float characterSpacing,
+            float wordSpacing)
+        {
+            DrawText(x, baselineY, text, font, scale, default, offsets, characterSpacing, wordSpacing);
         }
         
         public static void DrawText(
@@ -260,9 +274,11 @@ namespace EniGUI.LowLevel
             ReadOnlySpan<char> text, 
             GUIFontAsset font,
             ReadOnlySpan<Vector2> scales,
-            ReadOnlySpan<Vector2> offsets)
+            ReadOnlySpan<Vector2> offsets,
+            float characterSpacing,
+            float wordSpacing)
         {
-            DrawText(x, baselineY, text, font, default, scales, offsets);
+            DrawText(x, baselineY, text, font, default, scales, offsets, characterSpacing, wordSpacing);
         }
         
         public static void DrawLine(ShortRect rect)
@@ -316,18 +332,41 @@ namespace EniGUI.LowLevel
             GUIFontAsset font, 
             Vector2 scale, 
             ReadOnlySpan<Vector2> scales, 
-            ReadOnlySpan<Vector2> offsets)
+            ReadOnlySpan<Vector2> offsets,
+            float characterSpacing,
+            float wordSpacing)
         {
             var xPos = (float)x;
+
+            var spaceAdvance = 
+                font.TextCoreFontAsset.characterLookupTable
+                    .TryGetValue(' ', out var space) 
+                ? space.glyph.metrics.horizontalAdvance 
+                : 0;
+            
+            var textCoreFontAsset = font.TextCoreFontAsset;
+            var pointSize = textCoreFontAsset.faceInfo.pointSize;
             
             for(var i = 0; i < text.Length; i++)
             {
                 var character = text[i];
-
+                
                 var glyphValueRecord = 
                     i + 1 < text.Length 
                         ? font.GetGlyphPairAdjustmentRecord(text[i], text[i + 1]).firstAdjustmentRecord.glyphValueRecord
                         : default;
+                
+                var characterScale = scales.Length == 0 ? scale : scales[i];
+                var characterOffset = offsets.Length == 0 ? Vector2.zero : offsets[i];
+                
+                var scaleX = characterScale.x / pointSize;
+                var scaleY = characterScale.y / pointSize;
+                
+                if (character == ' ')
+                {
+                    xPos += (spaceAdvance + glyphValueRecord.xAdvance) * scaleX + wordSpacing;
+                    continue;
+                }
                 
                 if(!font.TextCoreFontAsset.characterLookupTable.TryGetValue(character, out var entry))
                     continue;
@@ -337,27 +376,15 @@ namespace EniGUI.LowLevel
                 var metrics = glyph.metrics;
                 var atlas = font.TextCoreFontAsset.atlasTextures[glyph.atlasIndex];
                 
-                var characterScale = scales.Length == 0 ? scale : scales[i];
-                var characterOffset = offsets.Length == 0 ? Vector2.zero : offsets[i];
-                
-                var scaleX = characterScale.x / atlas.width;
-                var scaleY =  characterScale.y / atlas.height;
-                
-                var offsetX = characterOffset.x;
-                var offsetY = characterOffset.y;
-                
                 var glyphUV = glyph.glyphRect.ToUVRect(atlas.width, atlas.height);
                 
                 BindTexture(atlas);
                 
-                var w = metrics.width * scaleX;
-                var h = metrics.height * scaleY;
-                
                 var glyphRect = new ShortRect(
-                    (short)(xPos + metrics.horizontalBearingX * scaleX + offsetX), 
-                    (short)(baselineY - metrics.horizontalBearingY * scaleY + offsetY),
-                    (short)w, 
-                    (short)h);
+                    (short)(xPos + metrics.horizontalBearingX * scaleX + characterOffset.x), 
+                    (short)(baselineY - metrics.horizontalBearingY * scaleY + characterOffset.y),
+                    (short)(metrics.width * scaleX), 
+                    (short)(metrics.height * scaleY));
                 
                 s_ElementSet.Add(
                     glyphRect,
@@ -371,7 +398,7 @@ namespace EniGUI.LowLevel
                 
                 UnbindTexture();
                 
-                xPos += (metrics.horizontalAdvance + glyphValueRecord.xAdvance) * scaleX;
+                xPos += (metrics.horizontalAdvance + glyphValueRecord.xAdvance) * scaleX + characterSpacing;
             }
         }
         

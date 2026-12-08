@@ -16,7 +16,16 @@ namespace EniGUI
         [SerializeField] private Texture m_TestTexture2;
         
         [SerializeField] private GUIFontAsset m_Font;
-
+        
+        [SerializeField] private float m_Scale;
+        [SerializeField] private float m_CharSpacing;
+        [SerializeField] private float m_WordSpacing;
+        [SerializeField] private float m_LineSpacing;
+        [SerializeField] private float m_ParagraphSpacing;
+        
+        [SerializeField] private float m_HorizontalAlignment;
+        [SerializeField] private float m_VerticalAlignment;
+        
         private GUIContext m_Context;
         private Material m_Material;
 
@@ -31,6 +40,9 @@ namespace EniGUI
         [SerializeField] [TextArea] private string m_TextTest;
 
         private string[] textTests;
+        
+        private float m_CashedHorizontalAlignment;
+        private float m_CashedVerticalAlignment;
         
         private void Awake()
         {
@@ -61,15 +73,24 @@ namespace EniGUI
 
             m_Layer = m_Context.AcquireLayer(); 
             //m_TextTest = new string('*', 100);
+            Debug.Log(m_TextTest.Length);
         }
 
         private void Update()
         {
-            timer += Time.deltaTime;
+            //timer += Time.deltaTime;
             
             GUI.BeginFrame(m_Context);
+
+            if (m_CashedHorizontalAlignment != m_HorizontalAlignment
+                || m_CashedVerticalAlignment != m_VerticalAlignment)
+            {
+                m_CashedHorizontalAlignment = m_HorizontalAlignment;
+                m_CashedVerticalAlignment = m_VerticalAlignment;
+                
+                m_Layer.MarkDirty();
+            }
             
-            //m_Layer.MarkDirty();
             if (GUI.BeginLayer(m_Layer))
             {
                 GUILowLevel.SetMaterial(m_Material);
@@ -85,15 +106,18 @@ namespace EniGUI
                 short y = startPos;
                 short x = startPos;
 
-                GUI.Text(
-                    new(
+                var rect =
+                    new ShortRect(
                         0,
-                        10,
-                        300, 300),
-                    m_TextTest.AsSpan(),
-                    m_Font,
-                    50);
+                        0,
+                        (short)Screen.width,
+                        (short)Screen.height);
                 
+                GUI.Image(rect, m_TestTexture);
+                
+                GUI.Text(rect, m_TextTest.AsSpan(), m_Font,
+                    m_Scale, m_CharSpacing, m_WordSpacing, m_LineSpacing, m_ParagraphSpacing,
+                    true, m_HorizontalAlignment, m_VerticalAlignment);
                 
                 //GUI.Button(new ShortRect(-5, 0, 300, 100), m_TestTexture, 10);
                 

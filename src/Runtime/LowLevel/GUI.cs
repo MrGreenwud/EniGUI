@@ -6,9 +6,161 @@ using EniGUI.LowLevel;
 using UnityEngine.Assertions;
 using UnityEngine.Rendering;
 using UnityEngine.TextCore.Text;
+using Debug = UnityEngine.Debug;
 
 namespace EniGUI
 {
+    public enum HorizontalAlignment : byte
+    {
+        Left,
+        Center,
+        Right
+    }
+
+    public enum VerticalAlignment : byte
+    {
+        Top,
+        Middle,
+        Bottom
+    }
+    
+    public struct TextLine
+    {
+        public readonly int Offset;
+        public readonly  int Length;
+
+        public readonly Vector2 Size;
+
+        public TextLine(int offset, int length, Vector2 size)
+        {
+            Offset = offset;
+            Length = length;
+            Size = size;
+        }
+    }
+    
+    public sealed class TextLineSet
+    {
+        private TextLine[] m_Lines = new TextLine[128];
+
+        public int Count { get; private set; }
+        public ReadOnlySpan<TextLine> Lines => m_Lines.AsSpan(0, Count);
+        
+        public void Add(TextLine line)
+        {
+            if (Count >= m_Lines.Length)
+                Array.Resize(ref m_Lines, m_Lines.Length * 2);
+            
+            m_Lines[Count++] = line;
+        }
+        
+        public void Clear()
+        {
+            Count = 0;
+        }
+    }
+    
+    public static class GUITextUtility
+    {
+        public static Vector2 CalculateTextLayout(
+            short width,
+            ReadOnlySpan<char> text,
+            GUIFontAsset font,
+            Vector2 scale,
+            float characterSpacing,
+            float wordSpacing,
+            float lineSpacing,
+            float paragraphSpacing,
+            bool wrapping,
+            TextLineSet set)
+        {
+            var lineOffset = 0;
+            var wordOffset = 0;
+            
+            var textCoreFontAsset = font.TextCoreFontAsset;
+            
+            var scaleX = scale.x / textCoreFontAsset.faceInfo.pointSize;
+            var scaleY = scale.y / textCoreFontAsset.faceInfo.pointSize;
+            
+            var lineHeight = font.TextCoreFontAsset.faceInfo.lineHeight * scaleY + lineSpacing;
+            
+            var lineSize = Vector2.zero;
+            var textSize = Vector2.zero;
+            var wordSize = new Vector2(wordSpacing, lineHeight);
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            void commitLine(int end)
+            {
+                textSize.x = Mathf.Max(textSize.x, lineSize.x);
+                textSize.y += lineSize.y;
+                
+                set.Add(new TextLine(
+                    lineOffset,
+                    end - lineOffset,
+                    lineSize
+                ));
+                
+                lineOffset = end;
+                lineSize = Vector2.zero;
+            }
+            
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            void expandLineSize()
+            {
+                lineSize.x += wordSize.x - wordSpacing;
+                lineSize.y = Mathf.Max(lineSize.y, wordSize.y);
+            }
+            
+            for (int i = 0; i < text.Length; i++)
+            {
+                var character = text[i];
+                
+                if (textCoreFontAsset.characterLookupTable.TryGetValue(character, out var entry))
+                {
+                    var glyphValueRecord = 
+                        i + 1 < text.Length 
+                            ? font.GetGlyphPairAdjustmentRecord(character, text[i + 1])
+                                .firstAdjustmentRecord.glyphValueRecord
+                            : default;
+                    
+                    var glyph = entry.glyph;
+                    var metrics = glyph.metrics;
+                    
+                    wordSize.x += (metrics.horizontalAdvance + glyphValueRecord.xAdvance) * scaleX + characterSpacing;
+                }
+
+                if (character == ' ' || character == '\n' || character == '\r')
+                {
+                    wordSize.x -= characterSpacing;
+                    
+                    if (wrapping && lineSize.x > 0 && lineSize.x + wordSize.x > width)
+                        commitLine(wordOffset);
+                    
+                    expandLineSize();
+                    
+                    wordOffset = i + 1;
+                    wordSize = new Vector2(wordSpacing, lineHeight);
+                    
+                    if (character == '\n' 
+                        || (character == '\r' && text.Length > i + 1 && text[i + 1] == '\n'))
+                    {
+                        lineSize.y += paragraphSpacing;
+                        commitLine(wordOffset);
+                    }
+                }
+            }
+
+            if (lineOffset < text.Length)
+            {
+                expandLineSize();
+                commitLine(text.Length);
+            }
+            
+            textSize.y -= lineSpacing;
+            return textSize;
+        }
+    }
+    
     public static class GUI
     {
         private static class Guard
@@ -90,7 +242,7 @@ namespace EniGUI
                 WasDirty = wasDirty;
             }
         }
-        
+
         private static GUIContext s_Context = null;
 
         private static LayerPass s_LayersPass;
@@ -222,9 +374,49 @@ namespace EniGUI
             return Hit.Clicked(hash);
         }
 
-        public static void Text(ShortRect rect, ReadOnlySpan<char> text, GUIFontAsset font, float scale)
+        public static void Text(
+            ShortRect rect, 
+            ReadOnlySpan<char> text,
+            GUIFontAsset font, 
+            float scale,
+            float characterSpacing,
+            float wordSpacing,
+            float lineSpacing,
+            float paragraphSpacing,
+            bool wrapping,
+            float horizontalAlignment,
+            float verticalAlignment)
         {
-            GUILowLevel.DrawText(rect.X, rect.Y, text, font, Vector2.one * scale);
+            var textSize = GUITextUtility.CalculateTextLayout(
+                rect.Width, text, font,
+                Vector2.one * scale, characterSpacing, wordSpacing, lineSpacing, paragraphSpacing,
+                wrapping, s_Context.TextLineSet);
+            
+            var faceInfo = font.TextCoreFontAsset.faceInfo;
+            var ascent = faceInfo.ascentLine * (scale / faceInfo.pointSize);
+            
+            var lines = s_Context.TextLineSet.Lines;
+            var baseline = rect.Y + (rect.Height - textSize.y) * verticalAlignment + ascent;
+            
+            var baselineOffset = 0f;
+            
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var line = lines[i];
+                
+                GUILowLevel.DrawText(
+                    (short)(rect.X + (rect.Width - line.Size.x) * horizontalAlignment), 
+                    (short)(baseline + baselineOffset),
+                    text.Slice(line.Offset, line.Length),
+                    font,
+                    Vector2.one * scale,
+                    characterSpacing,
+                    wordSpacing);
+                
+                baselineOffset += line.Size.y;
+            }
+            
+            s_Context.TextLineSet.Clear();
         }
         
         public static void Image(ShortRect rect, Texture texture)
