@@ -3,7 +3,6 @@ using System.Runtime.CompilerServices;
 using EniGUI.LowLevel;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
-using Unity.Mathematics;
 
 namespace EniGUI.Internal
 {

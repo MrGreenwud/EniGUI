@@ -67,10 +67,10 @@ namespace EniGUI
             m_Material.SetTexture("_MainTex", m_TestTexture);
             m_Material.hideFlags = HideFlags.DontSave;
             m_Material.AutoDispose(RuntimeLifetime.Global);
-
+            
             m_Color.texture = m_Context.Color;
             m_ID.texture = m_Context.ID;
-
+            
             m_Layer = m_Context.AcquireLayer(); 
             //m_TextTest = new string('*', 100);
             Debug.Log(m_TextTest.Length);
@@ -116,7 +116,8 @@ namespace EniGUI
                 GUI.Image(rect, m_TestTexture);
                 
                 GUI.Text(rect, m_TextTest.AsSpan(), m_Font,
-                    m_Scale, m_CharSpacing, m_WordSpacing, m_LineSpacing, m_ParagraphSpacing,
+                    Vector2.one * m_Scale, default, default, 
+                    m_CharSpacing, m_WordSpacing, m_LineSpacing, m_ParagraphSpacing,
                     true, m_HorizontalAlignment, m_VerticalAlignment);
                 
                 //GUI.Button(new ShortRect(-5, 0, 300, 100), m_TestTexture, 10);

@@ -326,7 +326,7 @@ namespace EniGUI.LowLevel
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void DrawText(
+        public static void DrawText(
             short x, short baselineY, 
             ReadOnlySpan<char> text, 
             GUIFontAsset font, 
