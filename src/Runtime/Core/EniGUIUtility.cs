@@ -5,16 +5,38 @@ namespace EniGUI.LowLevel
 {
     public static class EniGUIUtility
     {
-        public static uint GetControlID(uint hint, ShortRect rect, string name = "")
+        private const int COORDINATE_MIN = -(1 << 25);
+        private const int COORDINATE_MAX = (1 << 25) - 1;
+        private const uint COORDINATE_MASK = 0x3FFFFFFu;
+
+        private const float ROTATION_FULL_CIRCLE = 360f;
+        private const float ROTATION_HALF_CIRCLE = 180f;
+        private const int ROTATION_BIT_COUNT = 12;
+        private const int ROTATION_STEPS = 1 << ROTATION_BIT_COUNT;
+        
+        public static void EncodePosition(float value, out short low, out uint high)
         {
-            uint hash = (uint)HashCode.Combine(rect.X, rect.Y, rect.Width, rect.Height, name);
+            EncodePosition(Mathf.RoundToInt(value), out low, out high);
+        }
+        
+        public static void EncodePosition(int value, out short low, out uint high)
+        {
+            if(value < COORDINATE_MIN || value > COORDINATE_MAX)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            
+            uint bits = unchecked((uint)value) & 0x3FFFFFFu;
 
-            hash ^= hint;
-            hash *= 16777619u;
-
-            return hash;
+            low = unchecked((short)(bits & 0xFFFFu));
+            high = (bits >> 16) & 0x3FFu;
         }
 
-        public static uint DecodeID(ushort r, ushort g) => (uint)(r | (g << 16));
+        public static uint EncodeRotation(float angle)
+        {
+            return (uint)Mathf.RoundToInt(
+                Mathf.Repeat(angle + ROTATION_HALF_CIRCLE,
+                    ROTATION_FULL_CIRCLE) *
+                (ROTATION_STEPS / ROTATION_FULL_CIRCLE)
+            ) & UIElementLayout.ROTATION_MASK;
+        }
     }
 }

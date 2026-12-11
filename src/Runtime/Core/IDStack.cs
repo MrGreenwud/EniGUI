@@ -45,12 +45,12 @@ namespace EniGUI.LowLevel
         {
             get
             {
-                if (m_Depth == 0)
+                if (m_Depth == 0 || m_Depth == m_Base)
                     return 0;
-
+                
                 var hash = m_Stack[m_Depth];
                 hash = (hash ^ (hash >> 12)) & 0xFFFFFu;
-                return hash == 0 ? 1u : hash; ;
+                return hash == 0 ? 1u : hash;
             }
         }
 
@@ -99,7 +99,5 @@ namespace EniGUI.LowLevel
         {
             m_Depth = 0;
         }
-        
-         
     }
 }

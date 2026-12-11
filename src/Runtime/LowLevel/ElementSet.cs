@@ -22,7 +22,8 @@ namespace EniGUI.Internal
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Add(
-            ShortRect rect,
+            UIRect rect,
+            uint rotation,
             UVRect uvRect,
             byte type,
             byte effects,
@@ -36,24 +37,44 @@ namespace EniGUI.Internal
             
             unsafe
             {
-                var posXMin = unchecked((ushort)rect.MinX);
-                var posXMax = unchecked((ushort)rect.MaxX);
-                var posYMin = unchecked((ushort)rect.MinY);
-                var posYMax = unchecked((ushort)rect.MaxY);
+                var x = unchecked((ushort)rect.X);
+                var width = unchecked((ushort)rect.Width);
+                var y = unchecked((ushort)rect.Y);
+                var height = unchecked((ushort)rect.Height);
 
                 UIElement* e = (UIElement*)RawElements.GetUnsafePtr() + Count;
+                
+                e->Position =
+                    ((uint)x << UIElementLayout.POSITION_X_SHIFT) |
+                    ((uint)y << UIElementLayout.POSITION_Y_SHIFT);
+                
+                e->Size =
+                    ((uint)width << UIElementLayout.SIZE_WIDTH_SHIFT) |
+                    ((uint)height << UIElementLayout.SIZE_HEIGHT_SHIFT);
+                
+                e->Transform = rect.Areas | ((rotation & UIElementLayout.ROTATION_MASK) << UIElementLayout.ROTATION_SHIFT);
 
-                e->PosMin = ((uint)posXMin << 16) | posYMin;
-                e->PosMax = ((uint)posXMax << 16) | posYMax;
+                e->UVMax =
+                    ((uint)uvRect.vMax << UIElementLayout.UV_MAX_V_SHIFT) |
+                    ((uint)uvRect.uMax << UIElementLayout.UV_MAX_U_SHIFT);
 
-                e->UVMax = ((uint)uvRect.vMax << 16) | uvRect.uMax;
-                e->UVMin = ((uint)uvRect.vMin << 16) | uvRect.uMin;
+                e->UVMin =
+                    ((uint)uvRect.vMin << UIElementLayout.UV_MIN_V_SHIFT) |
+                    ((uint)uvRect.uMin << UIElementLayout.UV_MIN_U_SHIFT);
 
-                e->Meta0 = ((uint)type & 0xF) << 28 | 0u << 20 | id & 0xFFFFF;
-                e->Meta1 = ((uint)clip & 0xFFu) << 24 | ((uint)texture & 0xFFu) << 20 | color & 0xFFFFFu;
-                e->Meta2 = 0; //unused
-                e->Meta3 = 0; //unused
-                e->Meta4 = 0; //unused
+                e->Meta0 =
+                    (((uint)type & UIElementLayout.META0_TYPE_MASK) << UIElementLayout.META0_TYPE_SHIFT) |
+                    ((0u & UIElementLayout.META0_EFFECTS_MASK) << UIElementLayout.META0_EFFECTS_SHIFT) |
+                    ((uint)id & UIElementLayout.META0_ID_MASK);
+
+                e->Meta1 =
+                    (((uint)clip & UIElementLayout.META1_CLIPS_MASK) << UIElementLayout.META1_CLIPS_SHIFT) |
+                    (((uint)texture & UIElementLayout.META1_TEXTURE_MASK) << UIElementLayout.META1_TEXTURE_SHIFT) |
+                    ((uint)color & UIElementLayout.META1_COLOR_MASK);
+
+                e->Meta2 = 0; // unused
+                e->Meta3 = 0; // unused
+                e->Meta4 = 0; // unused
 
                 Count++;
             }

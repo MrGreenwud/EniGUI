@@ -24,6 +24,29 @@ Shader "EniGUI/Default"
             #pragma fragment frag
             #pragma target 4.5
             #pragma require 2darray
+            
+            // POSITION LAYOUT
+            #define POSITION_X_SHIFT 16
+            #define POSITION_Y_SHIFT 0
+            
+            #define POSITION_X_MASK 0x0000FFFFu
+            #define POSITION_Y_MASK 0x0000FFFFu
+            
+            // SIZE LAYOUT
+            #define SIZE_WIDTH_SHIFT 16
+            #define SIZE_HEIGHT_SHIFT 0
+            
+            #define SIZE_WIDTH_MASK 0x0000FFFFu
+            #define SIZE_HEIGHT_MASK 0x0000FFFFu
+            
+            // TRANSFORM LAYOUT (AREA X 10 | AREA Y 10 | ROTATION 12)
+            #define AREA_X_SHIFT 22
+            #define AREA_Y_SHIFT 12
+            #define ROTATION_SHIFT 0
+            
+            #define AREA_X_MASK 0x000003FFu
+            #define AREA_Y_MASK 0x000003FFu
+            #define ROTATION_MASK 0x00000FFFu
 
             #include "UnityCG.cginc"
 
@@ -40,8 +63,9 @@ Shader "EniGUI/Default"
             
             struct element
             {
-                uint posMax;
-                uint posMin;
+                uint pos;
+                uint size;
+                uint transform;
 
                 uint uvMin;
                 uint uvMax;
@@ -79,36 +103,54 @@ Shader "EniGUI/Default"
                 0, 1, 2,
                 0, 2, 3
             };
-
+            
+            int DecodeCoordinate(uint low, uint high)
+            {
+                uint bits = (high << 16) | low;
+                return ((int)bits << 6) >> 6;
+            }
+            
             v2f vert (uint id : SV_VertexID)
             {
                 uint elementID = id / 6;
                 uint corner = id % 6;
-
+                
                 element e = ELEMENTS[elementID];
                 uint idex = indexes[corner];
-
+                
                 float2 posN = posNormalized[idex];
-
+                
+                float x = DecodeCoordinate((e.pos >> POSITION_X_SHIFT) & POSITION_X_MASK, (e.transform >> AREA_X_SHIFT) & AREA_X_MASK);
+                float y = DecodeCoordinate((e.pos >> POSITION_Y_SHIFT) & POSITION_Y_MASK, (e.transform >> AREA_Y_SHIFT) & AREA_Y_MASK);
+                
+                float width = float((e.size >> SIZE_WIDTH_SHIFT) & SIZE_WIDTH_MASK);
+                float height = float((e.size >> SIZE_HEIGHT_SHIFT) & SIZE_HEIGHT_MASK);
+                
+                uint rotationBits = (e.transform >> ROTATION_SHIFT) & ROTATION_MASK;
+                float rotation = rotationBits * (6.28318530718 / 4096.0);
+                
                 float uvYMax = float((e.uvMax << 16) >> 16) / 256.0;
                 float uvXMax = float(e.uvMax >> 16) / 256.0;
 
                 float uvYMin = float((e.uvMin << 16) >> 16) / 256.0;
                 float uvXMin = float(e.uvMin >> 16) / 256.0;
 
-                float posYMax = float((e.posMax << 16) >> 16);
-                float posXMax = float(e.posMax >> 16);
-
-                float posYMin = float((e.posMin << 16) >> 16);
-                float posXMin = float(e.posMin >> 16);
-
                 v2f o;
 
-                o.pos = mul(GUI_MATRIX_VP, float4(
-                    posXMin + posN.x * (posXMax - posXMin),
-                    posYMin + posN.y * (posYMax - posYMin), 
-                    1.0, 1.0));
-
+                float2 center = float2(x, y) + float2(width, height) * 0.5;
+                float2 localPos = (posN - 0.5) * float2(width, height);
+                
+                float sinR;
+                float cosR;
+                sincos(rotation, sinR, cosR);
+                
+                float2 rotatedPos = float2(
+                    localPos.x * cosR - localPos.y * sinR,
+                    localPos.x * sinR + localPos.y * cosR
+                );
+                
+                o.pos = mul(GUI_MATRIX_VP, float4(center + rotatedPos, 1.0, 1.0));
+                
                 o.uv = float2(
                     uvXMin + posN.x * (uvXMax - uvXMin),
                     uvYMin + posN.y * (uvYMax - uvYMin));

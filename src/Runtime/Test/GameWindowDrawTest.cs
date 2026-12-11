@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using EniGUI.LowLevel;
 using EniLife;
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
@@ -39,11 +41,17 @@ namespace EniGUI
 
         [SerializeField] [TextArea] private string m_TextTest;
 
-        private string[] textTests;
+        private Vector2[] m_CharSizes;
+        private Vector2[] m_CharOffsets;
+        private float[] m_CharRotations;
         
         private float m_CashedHorizontalAlignment;
         private float m_CashedVerticalAlignment;
         
+        private const float WAVE_AMPLITUDE = 12f;
+        private const float WAVE_SPEED = 4f;
+        private const float WAVE_FREQUENCY = 0.35f;
+
         private void Awake()
         {
 #if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
@@ -62,7 +70,7 @@ namespace EniGUI
             
             m_Context.Resize((uint)Screen.width, (uint)Screen.height);
             m_Context.AutoDispose(RuntimeLifetime.Global);
-
+            
             m_Material = GUI.CreateDefaultMaterial();
             m_Material.SetTexture("_MainTex", m_TestTexture);
             m_Material.hideFlags = HideFlags.DontSave;
@@ -74,11 +82,22 @@ namespace EniGUI
             m_Layer = m_Context.AcquireLayer(); 
             //m_TextTest = new string('*', 100);
             Debug.Log(m_TextTest.Length);
+            
+            m_CharSizes = new Vector2[m_TextTest.Length];
+            m_CharOffsets = new Vector2[m_TextTest.Length];
+            m_CharRotations = new float[m_TextTest.Length];
+            
+            for (int i = 0; i < m_TextTest.Length; i++)
+            {
+                m_CharSizes[i] = Vector2.one;
+                m_CharOffsets[i] = Vector2.zero;
+                m_CharRotations[i] = 0f;
+            }
         }
 
         private void Update()
         {
-            //timer += Time.deltaTime;
+            float time = Time.time * WAVE_SPEED;
             
             GUI.BeginFrame(m_Context);
 
@@ -91,6 +110,27 @@ namespace EniGUI
                 m_Layer.MarkDirty();
             }
             
+            for (int i = 0; i < m_TextTest.Length; i++)
+            {
+                float wave = time + i * WAVE_FREQUENCY;
+                float sin = Mathf.Sin(wave);
+
+                // Scale: 0..1
+                float scale = (sin + 1f) * 0.5f;
+
+                m_CharSizes[i] = Vector2.one * scale;
+
+                // Vertical movement: -12..12
+                m_CharOffsets[i] = new Vector2(
+                    0f,
+                    sin * WAVE_AMPLITUDE
+                );
+
+                // Rotation: -45..45 degrees
+                m_CharRotations[i] = sin * 45f;
+            }
+            
+            m_Layer.MarkDirty();
             if (GUI.BeginLayer(m_Layer))
             {
                 GUILowLevel.SetMaterial(m_Material);
@@ -105,23 +145,23 @@ namespace EniGUI
                 
                 short y = startPos;
                 short x = startPos;
-
-                var rect =
-                    new ShortRect(
-                        0,
-                        0,
-                        (short)Screen.width,
-                        (short)Screen.height);
                 
-                GUI.Image(rect, m_TestTexture);
+                var rect =
+                    new UIRect(
+                        0,
+                        0,
+                        Screen.width,
+                        Screen.height);
+                
+                //GUI.Image(rect, 0, m_TestTexture);
                 
                 GUI.Text(rect, m_TextTest.AsSpan(), m_Font,
-                    Vector2.one * m_Scale, default, default, 
+                    Vector2.one * m_Scale, m_CharSizes, m_CharOffsets, m_CharRotations, 
                     m_CharSpacing, m_WordSpacing, m_LineSpacing, m_ParagraphSpacing,
                     true, m_HorizontalAlignment, m_VerticalAlignment);
                 
                 //GUI.Button(new ShortRect(-5, 0, 300, 100), m_TestTexture, 10);
-                
+
                 //GUILowLevel.BeginFrame(m_Context);
 
                 //GUI.Button(new ShortRect(x, y, 640, 320), texture, 1);
@@ -146,28 +186,28 @@ namespace EniGUI
 
                 //for (uint i = 0; i < 500; i++)
                 //{
-                    //if (i == 250)
-                    //{
-                        //GUILowLevel.SetCamera(Matrix4x4.identity); // Flush: первая половина уходит в cmd, ElementSet очищается
-                        //x = 2000;                                  // вторая половина в другом месте экрана
-                    //}
+                //if (i == 250)
+                //{
+                //GUILowLevel.SetCamera(Matrix4x4.identity); // Flush: первая половина уходит в cmd, ElementSet очищается
+                //x = 2000;                                  // вторая половина в другом месте экрана
+                //}
 
-                    //var r = Random.Range(0, 250000);
-                    
-                    //GUI.PushID(i);
-                    //for (int j = 0; j < 500; j++)
-                    //{
-                        //var texture = i*j < r ? m_TestTexture2 : m_TestTexture;
-                        
-                        //if(GUI.Button(new ShortRect(x, y, 8, 8), m_TestTexture2, (uint)(i + j)))
-                            //Debug.Log(i*j);
-                        
-                        //y += 8;
-                    //}
-                    //GUI.PopID();
+                //var r = Random.Range(0, 250000);
 
-                    //y = 0;
-                    //x += 8;
+                //GUI.PushID(i);
+                //for (int j = 0; j < 500; j++)
+                //{
+                //var texture = i*j < r ? m_TestTexture2 : m_TestTexture;
+
+                //if(GUI.Button(new ShortRect(x, y, 8, 8), m_TestTexture2, (uint)(i + j)))
+                //Debug.Log(i*j);
+
+                //y += 8;
+                //}
+                //GUI.PopID();
+
+                //y = 0;
+                //x += 8;
                 //}
 
                 //timer = 0;

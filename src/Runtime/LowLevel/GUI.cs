@@ -201,19 +201,19 @@ namespace EniGUI
             s_Context.MarkAllDirty();
         }
         
-        public static void Button(ShortRect rect, Texture texture)
+        public static void Button(UIRect rect, Texture texture)
         {
             Button(rect, texture, (uint)rect.GetHashCode());
         }
         
-        public static bool Button(ShortRect rect, Texture texture, uint id)
+        public static bool Button(UIRect rect, Texture texture, uint id)
         {
             Guard.ActiveState(s_Context, s_LayersPass.Layer);
             
             var hash = GUILowLevel.PushID(id);
             
             GUILowLevel.BindTexture(texture);
-            GUILowLevel.DrawQuad(rect);
+            GUILowLevel.DrawQuad(rect, 0);
             GUILowLevel.UnbindTexture();
             
             GUILowLevel.PopID();
@@ -222,10 +222,10 @@ namespace EniGUI
         }
 
         public static void Text(
-            ShortRect rect, 
+            UIRect rect, 
             ReadOnlySpan<char> text,
             GUIFontAsset font, 
-            Vector2 scale,
+            Vector2 size,
             ReadOnlySpan<Vector2> offsets,
             float characterSpacing,
             float wordSpacing,
@@ -241,9 +241,10 @@ namespace EniGUI
                 rect, 
                 text, 
                 font, 
-                scale, 
+                size, 
                 default,
                 offsets,
+                default,
                 characterSpacing, 
                 wordSpacing, 
                 lineSpacing, 
@@ -254,7 +255,41 @@ namespace EniGUI
         }
         
         public static void Text(
-            ShortRect rect, 
+            UIRect rect, 
+            ReadOnlySpan<char> text,
+            GUIFontAsset font, 
+            Vector2 size,
+            ReadOnlySpan<Vector2> offsets,
+            ReadOnlySpan<float> rotations,
+            float characterSpacing,
+            float wordSpacing,
+            float lineSpacing,
+            float paragraphSpacing,
+            bool wrapping,
+            HorizontalAlignment horizontalAlignment,
+            VerticalAlignment verticalAlignment)
+        {
+            var alignment = Alignment(horizontalAlignment, verticalAlignment);
+            
+            Text(
+                rect, 
+                text, 
+                font, 
+                size, 
+                default,
+                offsets,
+                rotations,
+                characterSpacing, 
+                wordSpacing, 
+                lineSpacing, 
+                paragraphSpacing, 
+                wrapping, 
+                alignment.x, 
+                alignment.y);
+        }
+        
+        public static void Text(
+            UIRect rect, 
             ReadOnlySpan<char> text,
             GUIFontAsset font, 
             ReadOnlySpan<Vector2> scales,
@@ -275,6 +310,7 @@ namespace EniGUI
                 default, 
                 scales,
                 default,
+                default,
                 characterSpacing, 
                 wordSpacing, 
                 lineSpacing, 
@@ -285,10 +321,11 @@ namespace EniGUI
         }
         
         public static void Text(
-            ShortRect rect, 
+            UIRect rect, 
             ReadOnlySpan<char> text,
             GUIFontAsset font, 
-            Vector2 scale,
+            ReadOnlySpan<Vector2> scales,
+            ReadOnlySpan<float> rotations,
             float characterSpacing,
             float wordSpacing,
             float lineSpacing,
@@ -303,7 +340,40 @@ namespace EniGUI
                 rect, 
                 text, 
                 font, 
-                scale, 
+                default, 
+                scales,
+                default,
+                rotations,
+                characterSpacing, 
+                wordSpacing, 
+                lineSpacing, 
+                paragraphSpacing, 
+                wrapping, 
+                alignment.x, 
+                alignment.y);
+        }
+        
+        public static void Text(
+            UIRect rect, 
+            ReadOnlySpan<char> text,
+            GUIFontAsset font, 
+            Vector2 size,
+            float characterSpacing,
+            float wordSpacing,
+            float lineSpacing,
+            float paragraphSpacing,
+            bool wrapping,
+            HorizontalAlignment horizontalAlignment,
+            VerticalAlignment verticalAlignment)
+        {
+            var alignment = Alignment(horizontalAlignment, verticalAlignment);
+            
+            Text(
+                rect, 
+                text, 
+                font, 
+                size, 
+                default,
                 default,
                 default,
                 characterSpacing, 
@@ -316,12 +386,46 @@ namespace EniGUI
         }
         
         public static void Text(
-            ShortRect rect, 
+            UIRect rect, 
             ReadOnlySpan<char> text,
             GUIFontAsset font, 
-            Vector2 scale,
+            Vector2 size,
+            ReadOnlySpan<float> rotations,
+            float characterSpacing,
+            float wordSpacing,
+            float lineSpacing,
+            float paragraphSpacing,
+            bool wrapping,
+            HorizontalAlignment horizontalAlignment,
+            VerticalAlignment verticalAlignment)
+        {
+            var alignment = Alignment(horizontalAlignment, verticalAlignment);
+            
+            Text(
+                rect, 
+                text, 
+                font, 
+                size, 
+                default,
+                default,
+                rotations,
+                characterSpacing, 
+                wordSpacing, 
+                lineSpacing, 
+                paragraphSpacing, 
+                wrapping, 
+                alignment.x, 
+                alignment.y);
+        }
+        
+        public static void Text(
+            UIRect rect, 
+            ReadOnlySpan<char> text,
+            GUIFontAsset font, 
+            Vector2 size,
             ReadOnlySpan<Vector2> scales,
             ReadOnlySpan<Vector2> offsets,
+            ReadOnlySpan<float> rotations,
             float characterSpacing,
             float wordSpacing,
             float lineSpacing,
@@ -332,11 +436,11 @@ namespace EniGUI
         {
             var textSize = GUITextUtility.CalculateTextLayout(
                 rect.Width, text, font,
-                Vector2.one * scale, characterSpacing, wordSpacing, lineSpacing, paragraphSpacing,
+                size, characterSpacing, wordSpacing, lineSpacing, paragraphSpacing,
                 wrapping, s_Context.TextLineSet);
             
             var faceInfo = font.TextCoreFontAsset.faceInfo;
-            var ascent = faceInfo.ascentLine * (scale / faceInfo.pointSize);
+            var ascent = faceInfo.ascentLine * (size / faceInfo.pointSize);
             
             var lines = s_Context.TextLineSet.Lines;
             var baseline = rect.Y + (rect.Height - textSize.y) * verticalAlignment + ascent.y;
@@ -346,18 +450,20 @@ namespace EniGUI
             for (var i = 0; i < lines.Length; i++)
             {
                 var line = lines[i];
-
+                
                 var scalesSlice = scales.Length > 0 ? scales.Slice(line.Offset, line.Length) : default;
-                var offsetSlice = scales.Length > 0 ? scales.Slice(line.Offset, line.Length) : default;
+                var offsetSlice = offsets.Length > 0 ? offsets.Slice(line.Offset, line.Length) : default;
+                var rotationSlice = rotations.Length > 0 ? rotations.Slice(line.Offset, line.Length) : default;
                 
                 GUILowLevel.DrawText(
-                    (short)(rect.X + (rect.Width - line.Size.x) * horizontalAlignment), 
-                    (short)(baseline + baselineOffset),
+                    rect.X + (rect.Width - line.Size.x) * horizontalAlignment, 
+                    baseline + baselineOffset,
                     text.Slice(line.Offset, line.Length),
                     font,
-                    scale,
+                    size,
                     scalesSlice,
                     offsetSlice,
+                    rotationSlice,
                     characterSpacing,
                     wordSpacing);
                 
@@ -367,12 +473,12 @@ namespace EniGUI
             s_Context.TextLineSet.Clear();
         }
         
-        public static void Image(ShortRect rect, Texture texture)
+        public static void Image(UIRect rect, float rotation, Texture texture)
         {
             Guard.ActiveState(s_Context, s_LayersPass.Layer);
             
             GUILowLevel.BindTexture(texture);
-            GUILowLevel.DrawQuad(rect);
+            GUILowLevel.DrawQuad(rect, EniGUIUtility.EncodeRotation(rotation));
             GUILowLevel.UnbindTexture();
         }
 

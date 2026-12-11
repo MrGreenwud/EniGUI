@@ -8,7 +8,7 @@
         public readonly Layer ActiveLayer;
         public readonly Layer FocusLayer;
         public readonly Layer ClickLayer;
-
+        
         public static readonly HitContext Empty = new(
             new(0, 0, 0, 0), 
             Layer.Empty, Layer.Empty, Layer.Empty, Layer.Empty);

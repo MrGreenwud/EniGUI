@@ -27,7 +27,7 @@ namespace EniGUI.LowLevel
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void AddElement(
-            ShortRect rect,
+            UIRect rect,
             byte type,
             byte effects,
             uint id,
@@ -52,8 +52,8 @@ namespace EniGUI.LowLevel
 
                 UIElement* e = (UIElement*)m_Elements.GetUnsafePtr() + Count;
 
-                e->PosMin = ((uint)posXMin << 16) | posYMin;
-                e->PosMax = ((uint)posXMax << 16) | posYMax;
+                e->Position = ((uint)posXMin << 16) | posYMin;
+                e->Size = ((uint)posXMax << 16) | posYMax;
 
                 e->UVMax = ((uint)uvY1 << 16) | uvX1;
                 e->UVMin = ((uint)uvY0 << 16) | uvX0;
@@ -71,7 +71,7 @@ namespace EniGUI.LowLevel
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void AddQuad(ShortRect rect, uint id, ushort clip, ReadOnlySpan<float2> uvs = default)
+        public void AddQuad(UIRect rect, uint id, ushort clip, ReadOnlySpan<float2> uvs = default)
         {
             
         }

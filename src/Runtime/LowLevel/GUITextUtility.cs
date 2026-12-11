@@ -11,7 +11,7 @@ namespace EniGUI
             short width,
             ReadOnlySpan<char> text,
             GUIFontAsset font,
-            Vector2 scale,
+            Vector2 size,
             float characterSpacing,
             float wordSpacing,
             float lineSpacing,
@@ -24,8 +24,8 @@ namespace EniGUI
             
             var textCoreFontAsset = font.TextCoreFontAsset;
             
-            var scaleX = scale.x / textCoreFontAsset.faceInfo.pointSize;
-            var scaleY = scale.y / textCoreFontAsset.faceInfo.pointSize;
+            var scaleX = size.x / textCoreFontAsset.faceInfo.pointSize;
+            var scaleY = size.y / textCoreFontAsset.faceInfo.pointSize;
             
             var lineHeight = font.TextCoreFontAsset.faceInfo.lineHeight * scaleY + lineSpacing;
             

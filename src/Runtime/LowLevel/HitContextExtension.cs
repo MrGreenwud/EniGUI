@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Runtime.CompilerServices;
+using UnityEngine;
 
 namespace EniGUI
 {
@@ -31,6 +32,8 @@ namespace EniGUI
         {
             if (previousID == currentID)
                 return;
+            
+            Debug.Log($"{previousID}, {currentID}");
             
             if(previousLayer.Valid) 
                 previousLayer.MarkDirty();

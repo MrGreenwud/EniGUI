@@ -60,10 +60,12 @@ namespace EniGUI.Test
                 GUILowLevel.SetMaterial(DefaultMaterial);
                 
                 Debug.Log("Layer0");
-                if (GUI.Button(new(0, 0, 300, 150), m_TestTexture, 1))
+                if (GUI.Button(new(100f, 200000f, 300f, 150f), m_TestTexture, 1))
                 {
                     Debug.Log(1);
                 }
+                
+                GUI.Image(new(0f, -1f, 300f, 150f), 0, m_TestTexture);
             }
             GUI.EndLayer();
             
@@ -72,10 +74,10 @@ namespace EniGUI.Test
                 GUILowLevel.SetMaterial(DefaultMaterial);
                 
                 Debug.Log("Layer1");
-                if (GUI.Button(new(150, 50, 300, 150), m_TestTexture, 10))
-                {
-                    Debug.Log(2);
-                }
+                //if (GUI.Button(new(150, 50, 300, 150, 0), m_TestTexture, 10))
+                //{
+                //    Debug.Log(2);
+                //}
             }
             GUI.EndLayer();
             

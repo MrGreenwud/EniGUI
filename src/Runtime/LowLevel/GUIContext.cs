@@ -107,7 +107,7 @@ namespace EniGUI
         internal readonly LayerSet LayerSet;
         internal readonly CommandBuffer DummpyBuffer;
         internal readonly ComputeBuffer ComputeBuffer;
-
+        
         internal readonly TextLineSet TextLineSet;
         internal readonly ElementSet ElementSet;
         internal readonly TextureSet TextureSet;
