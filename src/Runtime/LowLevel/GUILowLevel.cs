@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using UnityEngine;
 using UnityEngine.Rendering;
 using EniGUI.Internal;
+using Unity.Mathematics;
 
 namespace EniGUI.LowLevel
 {
@@ -56,14 +57,16 @@ namespace EniGUI.LowLevel
                 GUIDrawer.EmitTextures(s_CommandBuffer, command.Textures);
 
                 GUIDrawer.EmitDrawCommands(
-                    s_Context.ComputeBuffer,
+                    s_Context.ElementComputeBuffer,
+                    s_Context.ClipsComputeBuffer,
                     s_CommandBuffer,
                     command.Camera,
                     command.Material,
                     batches.Slice(
                         command.BatchOffset, 
                         command.BatchCount),
-                    elements);
+                    elements,
+                    s_ClipSet.RawClips);
             }
             
             s_ElementSet.Clear();
@@ -102,7 +105,7 @@ namespace EniGUI.LowLevel
         public static void EndIDScope() => s_IDStack.EndScope();
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void PushClip(Rect rect) => s_ClipSet.Push(rect);
+        public static void PushClip(int4 rect) => s_ClipSet.Push(rect);
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void PopClip() => s_ClipSet.Pop();

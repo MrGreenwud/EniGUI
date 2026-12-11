@@ -66,12 +66,12 @@ namespace EniGUI.Internal
                     (((uint)type & UIElementLayout.META0_TYPE_MASK) << UIElementLayout.META0_TYPE_SHIFT) |
                     ((0u & UIElementLayout.META0_EFFECTS_MASK) << UIElementLayout.META0_EFFECTS_SHIFT) |
                     ((uint)id & UIElementLayout.META0_ID_MASK);
-
+                
                 e->Meta1 =
                     (((uint)clip & UIElementLayout.META1_CLIPS_MASK) << UIElementLayout.META1_CLIPS_SHIFT) |
                     (((uint)texture & UIElementLayout.META1_TEXTURE_MASK) << UIElementLayout.META1_TEXTURE_SHIFT) |
                     ((uint)color & UIElementLayout.META1_COLOR_MASK);
-
+                
                 e->Meta2 = 0; // unused
                 e->Meta3 = 0; // unused
                 e->Meta4 = 0; // unused

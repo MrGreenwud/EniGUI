@@ -106,7 +106,9 @@ namespace EniGUI
 
         internal readonly LayerSet LayerSet;
         internal readonly CommandBuffer DummpyBuffer;
-        internal readonly ComputeBuffer ComputeBuffer;
+        
+        internal readonly ComputeBuffer ElementComputeBuffer;
+        internal readonly ComputeBuffer ClipComputeBuffer;
         
         internal readonly TextLineSet TextLineSet;
         internal readonly ElementSet ElementSet;
@@ -136,7 +138,8 @@ namespace EniGUI
             Color,
             ID,
             DummyDepth, 
-            ComputeBuffer, 
+            ElementComputeBuffer, 
+            ClipComputeBuffer,
             layer.Buffer,
             ElementSet, 
             TextureSet,
@@ -157,8 +160,10 @@ namespace EniGUI
             
             LayerSet = new();
             DummpyBuffer = new CommandBuffer {  name = $"EniGUI Dummpy Buffer" };
-            ComputeBuffer = new(maxElementCountPerBatch, UnsafeUtility.SizeOf<UIElement>());
-
+            
+            ElementComputeBuffer = new(maxElementCountPerBatch, UnsafeUtility.SizeOf<UIElement>());
+            ClipComputeBuffer = new(ClipSet.MAX_COUNT, sizeof(int) * 4);
+            
             TextLineSet = new();
             ElementSet = new();
             TextureSet = new();
@@ -235,10 +240,11 @@ namespace EniGUI
             DummyDepth.Dispose();
 
             LayerSet.Dispose();
+            
             DummpyBuffer.Release();
-            ComputeBuffer.Release();
-
-            ClipSet.Dispose();
+            ElementComputeBuffer.Release();
+            ClipComputeBuffer.Release();
+            
             ElementSet.Dispose();
         }
     }
@@ -255,7 +261,8 @@ namespace EniGUI.LowLevel
         public readonly RenderTexture ID;
         public readonly RenderTexture DummyDepth;
         
-        public readonly ComputeBuffer ComputeBuffer;
+        public readonly ComputeBuffer ElementComputeBuffer;
+        public readonly ComputeBuffer ClipsComputeBuffer;
         public readonly CommandBuffer CommandBuffer;
         
         public readonly ElementSet ElementSet;
@@ -272,7 +279,8 @@ namespace EniGUI.LowLevel
             RenderTexture color,
             RenderTexture id,
             RenderTexture dummyDepth,
-            ComputeBuffer computeBuffer,
+            ComputeBuffer elementComputeBuffer,
+            ComputeBuffer clipsComputeBuffer,
             CommandBuffer commandBuffer,
             ElementSet elementSet,
             TextureSet textureSet,
@@ -288,7 +296,8 @@ namespace EniGUI.LowLevel
             ID = id;
             DummyDepth = dummyDepth;
             
-            ComputeBuffer = computeBuffer;
+            ElementComputeBuffer = elementComputeBuffer;
+            ClipsComputeBuffer = clipsComputeBuffer;
             CommandBuffer = commandBuffer;
             
             ElementSet = elementSet;

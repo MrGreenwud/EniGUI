@@ -1,10 +1,7 @@
 using System;
-using System.Collections.Generic;
 using EniGUI.LowLevel;
 using EniLife;
-using Unity.Mathematics;
 using UnityEngine;
-using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 namespace EniGUI
@@ -100,7 +97,7 @@ namespace EniGUI
             float time = Time.time * WAVE_SPEED;
             
             GUI.BeginFrame(m_Context);
-
+            
             if (m_CashedHorizontalAlignment != m_HorizontalAlignment
                 || m_CashedVerticalAlignment != m_VerticalAlignment)
             {
@@ -153,12 +150,20 @@ namespace EniGUI
                         Screen.width,
                         Screen.height);
                 
-                //GUI.Image(rect, 0, m_TestTexture);
+                
+                GUILowLevel.PushClip(new(0, 0, 1000, 1000));
+                
+                GUI.Image(rect, 0, m_TestTexture);
+                
+                GUILowLevel.PushClip(new(500, 500, 1000, 1000));
                 
                 GUI.Text(rect, m_TextTest.AsSpan(), m_Font,
                     Vector2.one * m_Scale, m_CharSizes, m_CharOffsets, m_CharRotations, 
                     m_CharSpacing, m_WordSpacing, m_LineSpacing, m_ParagraphSpacing,
                     true, m_HorizontalAlignment, m_VerticalAlignment);
+                
+                GUILowLevel.PopClip();
+                GUILowLevel.PopClip();
                 
                 //GUI.Button(new ShortRect(-5, 0, 300, 100), m_TestTexture, 10);
 

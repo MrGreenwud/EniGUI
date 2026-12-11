@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 using EniGUI.LowLevel;
+using Unity.Mathematics;
 using UnityEngine.Assertions;
 using UnityEngine.Rendering;
 
@@ -487,11 +488,21 @@ namespace EniGUI
             Guard.ActiveState(s_Context, s_LayersPass.Layer);
             GUILowLevel.PushID(id);
         }
-
         public static void PopID()
         {
             Guard.ActiveState(s_Context, s_LayersPass.Layer);
             GUILowLevel.PopID();
+        }
+
+        public static void PushClip(int4 rect)
+        {
+            Guard.ActiveState(s_Context, s_LayersPass.Layer);
+            GUILowLevel.PushClip(rect);
+        }
+        public static void PopClip()
+        {
+            Guard.ActiveState(s_Context, s_LayersPass.Layer);
+            GUILowLevel.PopClip();
         }
 
         public static uint PickID(Vector2 pointer)

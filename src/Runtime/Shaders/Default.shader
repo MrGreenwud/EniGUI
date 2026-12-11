@@ -47,6 +47,24 @@ Shader "EniGUI/Default"
             #define AREA_X_MASK 0x000003FFu
             #define AREA_Y_MASK 0x000003FFu
             #define ROTATION_MASK 0x00000FFFu
+            
+            // META 0 LAYOUT (TYPE 4 | EFFECTS MASK 8 | ID 20)
+            #define META0_TYPE_SHIFT 28
+            #define META0_EFFECTS_SHIFT 20
+            #define META0_ID_SHIFT 0
+
+            #define META0_TYPE_MASK 0x0000000Fu
+            #define META0_EFFECTS_MASK 0x000000FFu
+            #define META0_ID_MASK 0x000FFFFFu
+            
+            // META 1 LAYOUT (CLIPS 8 | TEXTURE 4 | COLOR 20)
+            #define META1_CLIPS_SHIFT 24
+            #define META1_TEXTURE_SHIFT 20
+            #define META1_COLOR_SHIFT 0
+
+            #define META1_CLIPS_MASK 0x000000FFu
+            #define META1_TEXTURE_MASK 0x0000000Fu
+            #define META1_COLOR_MASK 0x000FFFFFu
 
             #include "UnityCG.cginc"
 
@@ -78,16 +96,18 @@ Shader "EniGUI/Default"
             };
 
             StructuredBuffer<element> ELEMENTS;
+            StructuredBuffer<int4> CLIPS;
             
             struct v2f
             {
                 float4 pos      : SV_POSITION;
                 float2 uv       : TEXCOORD0;
-                uint meta0      : TEXCOORD1;
-                uint meta1      : TEXCOORD2;
-                uint meta2      : TEXCOORD3;
-                uint meta3      : TEXCOORD4;
-                uint meta4      : TEXCOORD5;
+                float2 uiPos    : TEXCOORD1;
+                uint meta0      : TEXCOORD2;
+                uint meta1      : TEXCOORD3;
+                uint meta2      : TEXCOORD4;
+                uint meta3      : TEXCOORD5;
+                uint meta4      : TEXCOORD6;
             };
 
             static const float2 posNormalized[4] =
@@ -149,6 +169,7 @@ Shader "EniGUI/Default"
                     localPos.x * sinR + localPos.y * cosR
                 );
                 
+                o.uiPos = center + rotatedPos;
                 o.pos = mul(GUI_MATRIX_VP, float4(center + rotatedPos, 1.0, 1.0));
                 
                 o.uv = float2(
@@ -190,10 +211,28 @@ Shader "EniGUI/Default"
             outFrag frag (v2f i) : SV_Target0
             {
                 outFrag o;
+                
+                uint clipID = (i.meta1 >> META1_CLIPS_SHIFT) & META1_CLIPS_MASK;
+                
+                if (clipID != 0u)
+                {
+                    int4 clip = CLIPS[clipID];
 
-                uint tex = (i.meta1 >> 20) & 0xF;
-
-                uint type = (i.meta0 >> 28) & 0xFu;
+                    if (i.uiPos.x < clip.x ||
+                        i.uiPos.y < clip.y ||
+                        i.uiPos.x >= clip.z ||
+                        i.uiPos.y >= clip.w)
+                        {
+                            discard;
+                        }
+                }
+                
+                uint type = (i.meta0 >> META0_TYPE_SHIFT) & META0_TYPE_MASK;
+                uint id = (i.meta0 >> META0_ID_SHIFT) & META0_ID_MASK;
+                
+                uint tex = (i.meta1 >> META1_TEXTURE_SHIFT) & META1_TEXTURE_MASK;
+                uint color = (i.meta1 >> META1_COLOR_SHIFT) & META1_COLOR_MASK;
+                
                 float4 c = float4(1.0, 1.0, 1.0, 1.0);
 
                 if (type == 2u)
@@ -211,9 +250,6 @@ Shader "EniGUI/Default"
                 }
 
                 o.color = c;
-
-                uint id = i.meta0 & 0xFFFFF;
-                //if (c.a < 0.001f) discard;
 
                 uint r = id & 0xFFFF;
                 uint g = id >> 16;

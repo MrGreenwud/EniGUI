@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 using UnityEngine;
+using Unity.Mathematics;
 using EniGUI.LowLevel;
 using Unity.Collections;
 using UnityEngine.Rendering;
@@ -31,24 +32,28 @@ namespace EniGUI.Internal
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void EmitDrawCommands(
-            ComputeBuffer buffer,
+            ComputeBuffer elementBuffer,
+            ComputeBuffer clipBuffer,
             CommandBuffer cmd,
             Matrix4x4 camera,
             Material material,
             ReadOnlySpan<Batch> batches,
-            NativeArray<UIElement> elements)
+            NativeArray<UIElement> elements,
+            int4[] clips)
         {
             if (batches.Length == 0)
                 return;
-
-            //cmd.SetRenderTarget(MRT, dummyDepth);
-            cmd.SetGlobalBuffer("ELEMENTS", buffer);
-
+            
+            cmd.SetGlobalBuffer("ELEMENTS", elementBuffer);
+            cmd.SetGlobalBuffer("CLIPS", clipBuffer);
+            
             for (int i = 0; i < batches.Length; i++)
             {
                 var batch = batches[i];
-
-                cmd.SetBufferData(buffer, elements, batch.Offset, 0, batch.Count);
+                
+                cmd.SetBufferData(elementBuffer, elements, batch.Offset, 0, batch.Count);
+                cmd.SetBufferData(clipBuffer, clips);
+                
                 cmd.DrawProcedural(camera, material, 0, MeshTopology.Triangles, batch.Count * 6);
             }
         }

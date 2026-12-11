@@ -5,62 +5,53 @@ using Unity.Mathematics;
 
 namespace EniGUI.LowLevel
 {
-    public sealed class ClipSet : IDisposable
+    public sealed class ClipSet
     {
-        private const int CLIPS_MAX_COUNT = 1024;
-
-        private readonly static float4 s_DefaultClip = 
-            new(float.MinValue, 
-                float.MaxValue, 
-                float.MaxValue, 
-                float.MinValue);
-
-        private readonly Stack<ushort> m_PreviousClips = new();
-        private readonly Stack<float2> m_PreviousOrigin = new();
-        private readonly float4[] m_Clips = new float4[CLIPS_MAX_COUNT];
+        public const int MAX_COUNT = 256;
         
-        private ushort m_LastClip;
-
+        private static readonly int4 s_DefaultClip = new( 
+            int.MinValue,
+            int.MinValue,
+            int.MaxValue,
+            int.MaxValue
+        );
+        
+        private readonly Stack<ushort> m_PreviousClips = new();
+        private readonly Stack<int2> m_PreviousOrigin = new();
+        
+        private readonly int4[] m_Clips = new int4[MAX_COUNT];
+        
         public ushort Current { get; private set; }
-        public float2 Origin { get; private set; }
-
-        public readonly ComputeBuffer Buffer;
+        public int2 Origin { get; private set; }
+        
+        public int4[] RawClips => m_Clips;
 
         public ClipSet()
         {
-            Buffer = new(CLIPS_MAX_COUNT, sizeof(float) * 4);
-            Buffer.SetData(m_Clips);
+            m_Clips[0] = s_DefaultClip;
         }
-
-        public void Push(Rect rect)
+        
+        public void Push(int4 rect)
         {
-            float4 current = Current > 0 ? m_Clips[Current] : s_DefaultClip;
-
-            float4 clip = new(
-                Origin.x + rect.xMin,
-                Origin.y + rect.yMax,
-                Origin.x + rect.xMax,
-                Origin.y + rect.yMin);
-
-            if(!(clip.x >= current.x && clip.x <= current.z 
-                && clip.y <= current.y && clip.y >= current.w))
-            {
-                Debug.LogError("Clip don't overlap current clip");
-            }
-
+            var current = m_Clips[Current];
+            
+            var clip = new int4(
+                Origin.x + rect.x,
+                Origin.y + rect.y,
+                Origin.x + rect.x + rect.z,
+                Origin.y + rect.y + rect.w);
+            
             clip.x = Mathf.Max(clip.x, current.x);
-            clip.y = Mathf.Min(clip.y, current.y);
+            clip.y = Mathf.Max(clip.y, current.y);
             clip.z = Mathf.Min(clip.z, current.z);
-            clip.w = Mathf.Max(clip.w, current.w);
-
+            clip.w = Mathf.Min(clip.w, current.w);
+            
             m_PreviousClips.Push(Current);
             m_PreviousOrigin.Push(Origin);
 
-            m_Clips[m_LastClip] = clip;
-            Current = m_LastClip;
-            m_LastClip++;
-
-            Origin += new float2(rect.x, rect.y);
+            m_Clips[++Current] = clip;
+            
+            Origin += new int2(rect.x, rect.y);
         }
         public void Pop()
         {
@@ -73,14 +64,8 @@ namespace EniGUI.LowLevel
             m_PreviousClips.Clear();
             m_PreviousOrigin.Clear();
 
-            m_LastClip = 0;
             Current = 0;
             Origin = new(0, 0);
-        }
-
-        public void Dispose()
-        {
-            Buffer.Dispose();
         }
     }
 }
