@@ -14,7 +14,7 @@ namespace EniGUI.LowLevel
         private static ElementSet s_ElementSet;
         private static TextureSet s_TextureSet;
         private static BatchSet s_BatchSet;
-
+        
         private static CommandBuffer s_CommandBuffer;
 
         private static ClipSet s_ClipSet;
@@ -137,7 +137,7 @@ namespace EniGUI.LowLevel
             s_Material = material;
         }
 
-        public static void DrawQuad(UIRect rect, uint rotation)
+        public static void DrawQuad(UIRect rect, uint rotation, uint color)
         {
             s_ElementSet.Add(
                 rect,
@@ -148,10 +148,10 @@ namespace EniGUI.LowLevel
                 s_IDStack.Current,
                 s_ClipSet.Current,
                 s_TextureSet.CurrentSlot,
-                0);
+                color);
         }
         
-        public static void DrawRoundedQuad(UIRect rect, uint rotation)
+        public static void DrawRoundedQuad(UIRect rect, uint rotation, uint color)
         {
             s_ElementSet.Add(
                 rect,
@@ -165,51 +165,17 @@ namespace EniGUI.LowLevel
                 0);
         }
         
-        public static void DrawText(
-            float x, float baselineY, 
-            ReadOnlySpan<char> text, 
-            GUIFontAsset font,
-            Vector2 size,
-            float characterSpacing,
-            float wordSpacing)
-        {
-            DrawText(x, baselineY, text, font, size, default, default, default, characterSpacing, wordSpacing);
-        }
-        
-        public static void DrawText(
-            float x, float baselineY, 
-            ReadOnlySpan<char> text, 
-            GUIFontAsset font,
-            Vector2 size,
-            ReadOnlySpan<float> rotations,
-            float characterSpacing,
-            float wordSpacing)
-        {
-            DrawText(x, baselineY, text, font, size, default, default, rotations, characterSpacing, wordSpacing);
-        }
-        
-        public static void DrawText(
-            float x, float baselineY, 
-            ReadOnlySpan<char> text, 
-            GUIFontAsset font,
-            Vector2 size,
-            ReadOnlySpan<Vector2> offsets,
-            ReadOnlySpan<float> rotations,
-            float characterSpacing,
-            float wordSpacing)
-        {
-            DrawText(x, baselineY, text, font, size, default, offsets, rotations, characterSpacing, wordSpacing);
-        }
-        
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void DrawText(
             float x, float baselineY, 
             ReadOnlySpan<char> text, 
             GUIFontAsset font, 
-            Vector2 size, 
+            Vector2 size,
+            uint color,
             ReadOnlySpan<Vector2> scales, 
             ReadOnlySpan<Vector2> offsets,
             ReadOnlySpan<float> rotations,
+            ReadOnlySpan<uint> colors,
             float characterSpacing,
             float wordSpacing)
         {
@@ -236,6 +202,7 @@ namespace EniGUI.LowLevel
                 var characterSize = scales.Length == 0 ? size : size * scales[i];
                 var characterOffset = offsets.Length == 0 ? Vector2.zero : offsets[i];
                 var characterRotation = EniGUIUtility.EncodeRotation(rotations.Length == 0 ? 0f : rotations[i]);
+                var characterColor = colors.Length == 0 ? color : colors[i];
                 
                 var scaleX = characterSize.x / pointSize;
                 var scaleY = characterSize.y / pointSize;
@@ -274,7 +241,7 @@ namespace EniGUI.LowLevel
                     s_IDStack.Current,
                     s_ClipSet.Current,
                     s_TextureSet.CurrentSlot,
-                    0);
+                    characterColor);
                 
                 UnbindTexture();
                 

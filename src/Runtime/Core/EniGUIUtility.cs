@@ -38,5 +38,15 @@ namespace EniGUI.LowLevel
                 (ROTATION_STEPS / ROTATION_FULL_CIRCLE)
             ) & UIElementLayout.ROTATION_MASK;
         }
+        
+        public static uint EncodeColor(Color color)
+        {
+            var r = (uint)Mathf.RoundToInt(Mathf.Clamp01(color.r) * 31f);
+            var g = (uint)Mathf.RoundToInt(Mathf.Clamp01(color.g) * 63f);
+            var b = (uint)Mathf.RoundToInt(Mathf.Clamp01(color.b) * 31f);
+            var a = (uint)Mathf.RoundToInt(Mathf.Clamp01(color.a) * 15f);
+
+            return (r << 15) | (g << 9) | (b << 4) | a;
+        }
     }
 }

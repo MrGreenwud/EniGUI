@@ -30,7 +30,7 @@ namespace EniGUI.Internal
             uint id,
             ushort clip,
             ushort texture,
-            ushort color)
+            uint color)
         {
             if (Count >= RawElements.Length)
                 Grow();

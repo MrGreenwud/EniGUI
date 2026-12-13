@@ -65,7 +65,7 @@ namespace EniGUI.Test
                     Debug.Log(1);
                 }
                 
-                GUI.Image(new(0f, -1f, 300f, 150f), 0, m_TestTexture);
+                GUI.Image(new(0f, -1f, 300f, 150f), 0, m_TestTexture, 1);
             }
             GUI.EndLayer();
             

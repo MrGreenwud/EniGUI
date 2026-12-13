@@ -191,6 +191,18 @@ Shader "EniGUI/Default"
                 float4 id    : SV_Target1;
             };
             
+            float4 DecodeColor(uint meta1)
+            {
+                uint color = (meta1 >> META1_COLOR_SHIFT) & META1_COLOR_MASK;
+                
+                return float4(
+                    float((color >> 15) & 0x1Fu) / 31.0,
+                    float((color >> 9)  & 0x3Fu) / 63.0,
+                    float((color >> 4)  & 0x1Fu) / 31.0,
+                    float(color & 0xFu) / 15.0
+                );
+            }
+            
             float4 GetTexture(uint id, float2 uv)
             {
                 switch (id)
@@ -217,7 +229,7 @@ Shader "EniGUI/Default"
                 if (clipID != 0u)
                 {
                     int4 clip = CLIPS[clipID];
-
+                    
                     if (i.uiPos.x < clip.x ||
                         i.uiPos.y < clip.y ||
                         i.uiPos.x >= clip.z ||
@@ -231,7 +243,7 @@ Shader "EniGUI/Default"
                 uint id = (i.meta0 >> META0_ID_SHIFT) & META0_ID_MASK;
                 
                 uint tex = (i.meta1 >> META1_TEXTURE_SHIFT) & META1_TEXTURE_MASK;
-                uint color = (i.meta1 >> META1_COLOR_SHIFT) & META1_COLOR_MASK;
+                float4 color = DecodeColor(i.meta1);
                 
                 float4 c = float4(1.0, 1.0, 1.0, 1.0);
 
@@ -248,8 +260,8 @@ Shader "EniGUI/Default"
                 {
                     c = GetTexture(tex, i.uv);
                 }
-
-                o.color = c;
+                
+                o.color = c * color;
 
                 uint r = id & 0xFFFF;
                 uint g = id >> 16;

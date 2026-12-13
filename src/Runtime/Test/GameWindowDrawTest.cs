@@ -41,6 +41,7 @@ namespace EniGUI
         private Vector2[] m_CharSizes;
         private Vector2[] m_CharOffsets;
         private float[] m_CharRotations;
+        private uint[] m_CharColors;
         
         private float m_CashedHorizontalAlignment;
         private float m_CashedVerticalAlignment;
@@ -48,7 +49,7 @@ namespace EniGUI
         private const float WAVE_AMPLITUDE = 12f;
         private const float WAVE_SPEED = 4f;
         private const float WAVE_FREQUENCY = 0.35f;
-
+        
         private void Awake()
         {
 #if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
@@ -83,12 +84,14 @@ namespace EniGUI
             m_CharSizes = new Vector2[m_TextTest.Length];
             m_CharOffsets = new Vector2[m_TextTest.Length];
             m_CharRotations = new float[m_TextTest.Length];
+            m_CharColors = new uint[m_TextTest.Length];
             
             for (int i = 0; i < m_TextTest.Length; i++)
             {
                 m_CharSizes[i] = Vector2.one;
                 m_CharOffsets[i] = Vector2.zero;
                 m_CharRotations[i] = 0f;
+                m_CharColors[i] = EniGUIUtility.EncodeColor(Color.white);
             }
         }
 
@@ -113,9 +116,9 @@ namespace EniGUI
                 float sin = Mathf.Sin(wave);
 
                 // Scale: 0..1
-                float scale = (sin + 1f) * 0.5f;
+                float t = (sin + 1f) * 0.5f;
 
-                m_CharSizes[i] = Vector2.one * scale;
+                m_CharSizes[i] = Vector2.one * (t + 0.3f);
 
                 // Vertical movement: -12..12
                 m_CharOffsets[i] = new Vector2(
@@ -125,6 +128,10 @@ namespace EniGUI
 
                 // Rotation: -45..45 degrees
                 m_CharRotations[i] = sin * 45f;
+                
+                Color color = Color.Lerp(Color.blue, Color.red, t);
+
+                m_CharColors[i] = EniGUIUtility.EncodeColor(color);
             }
             
             m_Layer.MarkDirty();
@@ -151,19 +158,19 @@ namespace EniGUI
                         Screen.height);
                 
                 
-                GUILowLevel.PushClip(new(0, 0, 1000, 1000));
+                //GUILowLevel.PushClip(new(0, 0, 1000, 1000));
                 
-                GUI.Image(rect, 0, m_TestTexture);
+                GUI.Image(rect, 0, m_TestTexture, 1);
                 
-                GUILowLevel.PushClip(new(500, 500, 1000, 1000));
+                //GUILowLevel.PushClip(new(500, 500, 1000, 1000));
                 
                 GUI.Text(rect, m_TextTest.AsSpan(), m_Font,
-                    Vector2.one * m_Scale, m_CharSizes, m_CharOffsets, m_CharRotations, 
+                    Vector2.one * m_Scale, 1, m_CharSizes, m_CharOffsets, m_CharRotations, m_CharColors,
                     m_CharSpacing, m_WordSpacing, m_LineSpacing, m_ParagraphSpacing,
                     true, m_HorizontalAlignment, m_VerticalAlignment);
                 
-                GUILowLevel.PopClip();
-                GUILowLevel.PopClip();
+                //GUILowLevel.PopClip();
+                //GUILowLevel.PopClip();
                 
                 //GUI.Button(new ShortRect(-5, 0, 300, 100), m_TestTexture, 10);
 
