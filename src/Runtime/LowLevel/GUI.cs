@@ -76,7 +76,7 @@ namespace EniGUI
                 throw new InvalidOperationException($"GUI.{caller}: {message}");
             }
         }
-
+        
         private readonly struct LayerPass
         {
             public readonly Layer Layer;
@@ -90,9 +90,9 @@ namespace EniGUI
                 WasDirty = wasDirty;
             }
         }
-
+        
         private static GUIContext s_Context = null;
-
+        
         private static LayerPass s_LayersPass;
         private static HitContext s_HitContext;
         
@@ -289,6 +289,143 @@ namespace EniGUI
             GUILowLevel.BindTexture(texture);
             GUILowLevel.DrawQuad(rect, EniGUIUtility.EncodeRotation(rotation), color);
             GUILowLevel.UnbindTexture();
+        }
+        
+        public static void RoundedImagePixels(
+            UIRect rect, 
+            float rotation, 
+            Texture texture,
+            uint color, 
+            float topLeft, 
+            float topRight, 
+            float bottomRight, 
+            float bottomLeft)
+        {
+            Guard.ActiveState(s_Context, s_LayersPass.Layer);
+            
+            GUILowLevel.BindTexture(texture);
+            
+            GUILowLevel.DrawRoundedQuad(
+                rect, 
+                EniGUIUtility.EncodeRotation(rotation), 
+                color,
+                EniGUIUtility.EncodeRadiiPixels(
+                    topLeft,
+                    topRight,
+                    bottomRight,
+                    bottomLeft,
+                    Mathf.Min(rect.Width, rect.Height) / 2)
+            );
+            
+            GUILowLevel.UnbindTexture();
+        }
+        
+        public static void RoundedImage(
+            UIRect rect, 
+            float rotation, 
+            Texture texture,
+            uint color, 
+            float topLeft, 
+            float topRight, 
+            float bottomRight, 
+            float bottomLeft)
+        {
+            Guard.ActiveState(s_Context, s_LayersPass.Layer);
+            
+            GUILowLevel.BindTexture(texture);
+            
+            GUILowLevel.DrawRoundedQuad(
+                rect, 
+                EniGUIUtility.EncodeRotation(rotation), 
+                color, 
+                EniGUIUtility.EncodeRadii(
+                    topLeft,  
+                    topRight, 
+                    bottomRight, 
+                    bottomLeft)
+            );
+            
+            GUILowLevel.UnbindTexture();
+        }
+        
+        public static void RoundedImage(UIRect rect, float rotation, Texture texture, uint color, uint radii)
+        {
+            Guard.ActiveState(s_Context, s_LayersPass.Layer);
+            
+            GUILowLevel.BindTexture(texture);
+            
+            GUILowLevel.DrawRoundedQuad(
+                rect, 
+                EniGUIUtility.EncodeRotation(rotation), 
+                color, 
+                radii);
+            
+            GUILowLevel.UnbindTexture();
+        }
+        
+        public static void Quad(UIRect rect, float rotation, uint color)
+        {
+            Guard.ActiveState(s_Context, s_LayersPass.Layer);
+            
+            GUILowLevel.DrawQuad(rect, EniGUIUtility.EncodeRotation(rotation), color);
+        }
+        
+        public static void RoundedQuadPixels(
+            UIRect rect, 
+            float rotation, 
+            uint color, 
+            float topLeft, 
+            float topRight, 
+            float bottomRight, 
+            float bottomLeft)
+        {
+            Guard.ActiveState(s_Context, s_LayersPass.Layer);
+            
+            GUILowLevel.DrawRoundedQuad(
+                rect, 
+                EniGUIUtility.EncodeRotation(rotation), 
+                color,
+                EniGUIUtility.EncodeRadiiPixels(
+                    topLeft,
+                    topRight,
+                    bottomRight,
+                    bottomLeft,
+                    Mathf.Min(rect.Width, rect.Height) / 2)
+            );
+        }
+        
+        public static void RoundedQuad(
+            UIRect rect, 
+            float rotation, 
+            uint color, 
+            float topLeft, 
+            float topRight, 
+            float bottomRight, 
+            float bottomLeft)
+        {
+            Guard.ActiveState(s_Context, s_LayersPass.Layer);
+            
+            GUILowLevel.DrawRoundedQuad(
+                rect, 
+                EniGUIUtility.EncodeRotation(rotation), 
+                color, 
+                EniGUIUtility.EncodeRadii(
+                    topLeft,  
+                    topRight, 
+                    bottomRight, 
+                    bottomLeft)
+            );
+        }
+        
+        public static void RoundedQuad(UIRect rect, float rotation, uint color, uint radii)
+        {
+            Guard.ActiveState(s_Context, s_LayersPass.Layer);
+            
+            GUILowLevel.DrawRoundedQuad(
+                rect, 
+                EniGUIUtility.EncodeRotation(rotation), 
+                color, 
+                radii);
         }
 
         public static void PushID(uint id)

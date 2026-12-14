@@ -148,10 +148,11 @@ namespace EniGUI.LowLevel
                 s_IDStack.Current,
                 s_ClipSet.Current,
                 s_TextureSet.CurrentSlot,
-                color);
+                color,
+                0);
         }
         
-        public static void DrawRoundedQuad(UIRect rect, uint rotation, uint color)
+        public static void DrawRoundedQuad(UIRect rect, uint rotation, uint color, uint radii)
         {
             s_ElementSet.Add(
                 rect,
@@ -162,7 +163,8 @@ namespace EniGUI.LowLevel
                 s_IDStack.Current,
                 (byte)s_ClipSet.Current,
                 s_TextureSet.CurrentSlot,
-                0);
+                color,
+                radii);
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -241,7 +243,8 @@ namespace EniGUI.LowLevel
                     s_IDStack.Current,
                     s_ClipSet.Current,
                     s_TextureSet.CurrentSlot,
-                    characterColor);
+                    characterColor,
+                    0);
                 
                 UnbindTexture();
                 
@@ -260,6 +263,7 @@ namespace EniGUI.LowLevel
                 s_IDStack.Current,
                 s_ClipSet.Current,
                 s_TextureSet.CurrentSlot,
+                0,
                 0);
         }
         public static void DrawBezier(UIRect rect)
@@ -273,6 +277,7 @@ namespace EniGUI.LowLevel
                 s_IDStack.Current,
                 s_ClipSet.Current,
                 s_TextureSet.CurrentSlot,
+                0,
                 0);
         }
 

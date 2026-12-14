@@ -65,6 +65,16 @@ Shader "EniGUI/Default"
             #define META1_CLIPS_MASK 0x000000FFu
             #define META1_TEXTURE_MASK 0x0000000Fu
             #define META1_COLOR_MASK 0x000FFFFFu
+            
+            // META 2 LAYOUT (TYPE-DEPENDENT PAYLOAD)
+        
+            //ROUNDED RECT OR NINE SLICE
+            #define META2_TOP_LEFT_SHIFT     0
+            #define META2_TOP_RIGHT_SHIFT    8
+            #define META2_BOTTOM_RIGHT_SHIFT 16
+            #define META2_BOTTOM_LEFT_SHIFT  24
+        
+            #define META2_CORNER_MASK 0xFFu
 
             #include "UnityCG.cginc"
 
@@ -100,16 +110,12 @@ Shader "EniGUI/Default"
             
             struct v2f
             {
-                float4 pos      : SV_POSITION;
-                float2 uv       : TEXCOORD0;
-                float2 uiPos    : TEXCOORD1;
-                uint meta0      : TEXCOORD2;
-                uint meta1      : TEXCOORD3;
-                uint meta2      : TEXCOORD4;
-                uint meta3      : TEXCOORD5;
-                uint meta4      : TEXCOORD6;
+                float4 pos                          : SV_POSITION;
+                float2 uv                           : TEXCOORD0;
+                float2 localUV                      : TEXCOORD1;
+                nointerpolation uint id             : TEXCOORD2;
             };
-
+            
             static const float2 posNormalized[4] =
             {
                 float2(0, 1),
@@ -169,19 +175,15 @@ Shader "EniGUI/Default"
                     localPos.x * sinR + localPos.y * cosR
                 );
                 
-                o.uiPos = center + rotatedPos;
+                o.localUV = center + rotatedPos;
                 o.pos = mul(GUI_MATRIX_VP, float4(center + rotatedPos, 1.0, 1.0));
                 
                 o.uv = float2(
                     uvXMin + posN.x * (uvXMax - uvXMin),
                     uvYMin + posN.y * (uvYMax - uvYMin));
-
-                o.meta0 = e.meta0;
-                o.meta1 = e.meta1;
-                o.meta2 = e.meta2;
-                o.meta3 = e.meta3;
-                o.meta4 = e.meta4;
-
+                
+                o.id = elementID;
+                
                 return o;
             }
 
@@ -215,39 +217,103 @@ Shader "EniGUI/Default"
                     case 5: return tex2D(TEX5, uv);
                     case 6: return tex2D(TEX6, uv);
                     case 7: return tex2D(TEX7, uv);
+                    default: return float4(1, 1, 1, 1);
                 }
-
-                return float4(0, 0, 0, 0);
             }
 
+            float RoundedBoxSDF(float2 p, float2 halfSize, float4 radii)
+            {
+                float radius = (p.x < 0)
+                    ? (p.y > 0 ? radii.x : radii.w)
+                    : (p.y > 0 ? radii.y : radii.z);
+
+                float2 q = abs(p) - halfSize + radius;
+                return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - radius;
+            }
+            
             outFrag frag (v2f i) : SV_Target0
             {
                 outFrag o;
+                element e = ELEMENTS[i.id];
                 
-                uint clipID = (i.meta1 >> META1_CLIPS_SHIFT) & META1_CLIPS_MASK;
+                uint clipID = (e.meta1 >> META1_CLIPS_SHIFT) & META1_CLIPS_MASK;
                 
                 if (clipID != 0u)
                 {
                     int4 clip = CLIPS[clipID];
                     
-                    if (i.uiPos.x < clip.x ||
-                        i.uiPos.y < clip.y ||
-                        i.uiPos.x >= clip.z ||
-                        i.uiPos.y >= clip.w)
+                    if (i.localUV.x < clip.x ||
+                        i.localUV.y < clip.y ||
+                        i.localUV.x >= clip.z ||
+                        i.localUV.y >= clip.w)
                         {
                             discard;
                         }
                 }
                 
-                uint type = (i.meta0 >> META0_TYPE_SHIFT) & META0_TYPE_MASK;
-                uint id = (i.meta0 >> META0_ID_SHIFT) & META0_ID_MASK;
+                uint type = (e.meta0 >> META0_TYPE_SHIFT) & META0_TYPE_MASK;
+                uint id = (e.meta0 >> META0_ID_SHIFT) & META0_ID_MASK;
                 
-                uint tex = (i.meta1 >> META1_TEXTURE_SHIFT) & META1_TEXTURE_MASK;
-                float4 color = DecodeColor(i.meta1);
+                float4 tex = GetTexture(((e.meta1 >> META1_TEXTURE_SHIFT) & META1_TEXTURE_MASK), i.uv);
+                float4 color = DecodeColor(e.meta1);
                 
                 float4 c = float4(1.0, 1.0, 1.0, 1.0);
 
-                if (type == 2u)
+                if (type == 0u)
+                {
+                    c = tex;
+                }
+                else if (type == 1u)
+                {
+                    c = tex;
+                    
+                    float width    = float((e.size >> SIZE_WIDTH_SHIFT)  & SIZE_WIDTH_MASK);
+                    float height   = float((e.size >> SIZE_HEIGHT_SHIFT) & SIZE_HEIGHT_MASK);
+                    float2 halfSize = float2(width, height) * 0.5;
+                    float maxRadius = min(width, height) * 0.5;
+                    
+                    float4 radii = float4(
+                        (e.meta2 >> META2_TOP_LEFT_SHIFT)     & META2_CORNER_MASK,
+                        (e.meta2 >> META2_TOP_RIGHT_SHIFT)    & META2_CORNER_MASK,
+                        (e.meta2 >> META2_BOTTOM_RIGHT_SHIFT) & META2_CORNER_MASK,
+                        (e.meta2 >> META2_BOTTOM_LEFT_SHIFT)  & META2_CORNER_MASK
+                    ) * (maxRadius / 255.0);
+                    
+                    radii = clamp(radii, 0.0, maxRadius);
+                    
+                    float x = DecodeCoordinate(
+                        (e.pos >> POSITION_X_SHIFT) & POSITION_X_MASK,
+                        (e.transform >> AREA_X_SHIFT) & AREA_X_MASK);
+                    float y = DecodeCoordinate(
+                        (e.pos >> POSITION_Y_SHIFT) & POSITION_Y_MASK,
+                        (e.transform >> AREA_Y_SHIFT) & AREA_Y_MASK);
+                    float2 center = float2(x, y) + halfSize;
+                    
+                    float rotation = float((e.transform >> ROTATION_SHIFT) & ROTATION_MASK)
+                                   * (6.28318530718 / 4096.0);
+                    float sinR, cosR;
+                    sincos(rotation, sinR, cosR);
+                    
+                    float2 p = i.localUV - center;
+                    p = float2(
+                         p.x * cosR + p.y * sinR,
+                        -p.x * sinR + p.y * cosR);
+                    
+                    float radius;
+                    if (p.x < 0.0)
+                        radius = p.y < 0.0 ? radii.x : radii.w;
+                    else
+                        radius = p.y < 0.0 ? radii.y : radii.z;
+                    
+                    float2 q = abs(p) - halfSize + radius;
+                    float d  = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+                    
+                    float aa = max(fwidth(d), 0.0001);
+                    float alpha = 1.0 - smoothstep(-aa * 0.5, aa * 0.5, d);
+                    
+                    c.a *= alpha;
+                }
+                else if (type == 2u)
                 {
                     float sdf = GetTexture(tex, i.uv).a;
                     float softness = fwidth(sdf);
@@ -256,13 +322,9 @@ Shader "EniGUI/Default"
                     
                     c = float4(1, 1, 1, alpha);
                 }
-                else
-                {
-                    c = GetTexture(tex, i.uv);
-                }
                 
                 o.color = c * color;
-
+                
                 uint r = id & 0xFFFF;
                 uint g = id >> 16;
                 o.id   = float4(r / 65535.0, g / 65535.0, 0, 1);

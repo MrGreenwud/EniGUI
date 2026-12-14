@@ -30,7 +30,8 @@ namespace EniGUI.Internal
             uint id,
             ushort clip,
             ushort texture,
-            uint color)
+            uint color,
+            uint meta2)
         {
             if (Count >= RawElements.Length)
                 Grow();
@@ -72,10 +73,10 @@ namespace EniGUI.Internal
                     (((uint)texture & UIElementLayout.META1_TEXTURE_MASK) << UIElementLayout.META1_TEXTURE_SHIFT) |
                     ((uint)color & UIElementLayout.META1_COLOR_MASK);
                 
-                e->Meta2 = 0; // unused
+                e->Meta2 = meta2;
                 e->Meta3 = 0; // unused
                 e->Meta4 = 0; // unused
-
+                
                 Count++;
             }
         }

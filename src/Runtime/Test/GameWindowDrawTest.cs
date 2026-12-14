@@ -38,6 +38,9 @@ namespace EniGUI
 
         [SerializeField] [TextArea] private string m_TextTest;
 
+        private Vector2 m_TextSize;
+        private bool m_TextLayoutCached;
+        
         private Vector2[] m_CharSizes;
         private Vector2[] m_CharOffsets;
         private float[] m_CharRotations;
@@ -110,6 +113,7 @@ namespace EniGUI
                 m_Layer.MarkDirty();
             }
             
+            /*
             for (int i = 0; i < m_TextTest.Length; i++)
             {
                 float wave = time + i * WAVE_FREQUENCY;
@@ -133,6 +137,7 @@ namespace EniGUI
 
                 m_CharColors[i] = EniGUIUtility.EncodeColor(color);
             }
+            */
             
             m_Layer.MarkDirty();
             if (GUI.BeginLayer(m_Layer))
@@ -160,18 +165,30 @@ namespace EniGUI
                 
                 //GUILowLevel.PushClip(new(0, 0, 1000, 1000));
                 
-                GUI.Image(rect, 0, m_TestTexture, 1);
+                GUI.RoundedImagePixels(
+                    new(0, 0, 300, 100), 
+                    0, 
+                    m_TestTexture,
+                    EniGUIUtility.EncodeColor(Color.white),
+                    10, 10, 10, 10);
+                
+                GUI.Quad(
+                    new(0, 100, 100, 100), 
+                    0, 
+                    EniGUIUtility.EncodeColor(Color.red));
                 
                 //GUILowLevel.PushClip(new(500, 500, 1000, 1000));
                 
+                /*
                 GUI.Text(rect, m_TextTest.AsSpan(), m_Font,
                     Vector2.one * m_Scale, 1, m_CharSizes, m_CharOffsets, m_CharRotations, m_CharColors,
                     m_CharSpacing, m_WordSpacing, m_LineSpacing, m_ParagraphSpacing,
                     true, m_HorizontalAlignment, m_VerticalAlignment);
+                */
                 
                 //GUILowLevel.PopClip();
                 //GUILowLevel.PopClip();
-                
+
                 //GUI.Button(new ShortRect(-5, 0, 300, 100), m_TestTexture, 10);
 
                 //GUILowLevel.BeginFrame(m_Context);

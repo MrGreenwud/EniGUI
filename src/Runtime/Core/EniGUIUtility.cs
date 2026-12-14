@@ -48,5 +48,28 @@ namespace EniGUI.LowLevel
 
             return (r << 15) | (g << 9) | (b << 4) | a;
         }
+        
+        public static uint EncodeRadiiPixels(float topLeft, float topRight, float bottomRight, float bottomLeft, float maxRadius)
+        {
+            var inv = maxRadius > 0f ? 1f / maxRadius : 0f;
+            return EncodeRadii(
+                topLeft * inv,
+                topRight * inv,
+                bottomRight * inv,
+                bottomLeft  * inv);
+        }
+        
+        public static uint EncodeRadii(float topLeft, float topRight, float bottomRight, float bottomLeft)
+        {
+            var tl = (byte)Mathf.RoundToInt(Mathf.Clamp01(topLeft)     * 255f);
+            var tr = (byte)Mathf.RoundToInt(Mathf.Clamp01(topRight)    * 255f);
+            var br = (byte)Mathf.RoundToInt(Mathf.Clamp01(bottomRight) * 255f);
+            var bl = (byte)Mathf.RoundToInt(Mathf.Clamp01(bottomLeft)  * 255f);
+            
+            return ((uint)tl << UIElementLayout.META2_TOP_LEFT_SHIFT)
+                   | ((uint)tr << UIElementLayout.META2_TOP_RIGHT_SHIFT)
+                   | ((uint)br << UIElementLayout.META2_BOTTOM_RIGHT_SHIFT)
+                   | ((uint)bl << UIElementLayout.META2_BOTTOM_LEFT_SHIFT);
+        }
     }
 }

@@ -2,7 +2,6 @@ using UnityEditor;
 using UnityEngine;
 using EniLife;
 using EniLife.Editor;
-using EniGUI.LowLevel;
 
 namespace EniGUI.Editor
 {

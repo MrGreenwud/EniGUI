@@ -58,6 +58,14 @@ namespace EniGUI.LowLevel
         public const uint META1_COLOR_MASK = 0x000FFFFFu;
 
         // META 2 LAYOUT (TYPE-DEPENDENT PAYLOAD)
+        
+        //ROUNDED RECT OR NINE SLICE
+        public const int META2_TOP_LEFT_SHIFT     = 0;
+        public const int META2_TOP_RIGHT_SHIFT    = 8;
+        public const int META2_BOTTOM_RIGHT_SHIFT = 16;
+        public const int META2_BOTTOM_LEFT_SHIFT  = 24;
+        
+        public const uint META2_CORNER_MASK = 0xFFu;
 
         // META 3 LAYOUT SHADOW
         // (OPACITY 4 | OFFSET X 6 | OFFSET Y 6 | SOFTNESS 6 | COLOR 10)
@@ -87,14 +95,14 @@ namespace EniGUI.LowLevel
     {
         public uint Position; //16 bit X, 16 bit Y
         public uint Size; //16 bit Width, 16 bit Height.
-        public uint Transform; //20 bit pos Area (10 per axis), 12 bit rotation
+        public uint Transform; //20Ye  bit pos Area (10 per axis), 12 bit rotation
         
         public uint UVMin; //16 bit xMin, 16 bit yMin.
         public uint UVMax; //16 bit xMax, 16 bit yMax.
         
         public uint Meta0; //4 bit type, 8 bit effects (effects mask), 20 bit id.
         public uint Meta1; //8 bit clips, 4 bit texture/font, 20 bit color (r5g6b5a4).
-        public uint Meta2; //32 bit tangent or radius (8 bit per ) or nine-slice data (8 bit per border).
+        public uint Meta2; //32 bit tangent or radius (8 bit per corner) or nine-slice data (8 bit per border).
         public uint Meta3; //4 bit shadow opacity (1 ~ 6.25%), 12 bit shadow offset (6 bit per axis), 6 bit shadow softness, 10 bit shadow color (r3g4b3).
         public uint Meta4; //8 bit thickness (font, line, bezer), 8 outline thickness, 16 bit outline color (r5g6b5).
     }
