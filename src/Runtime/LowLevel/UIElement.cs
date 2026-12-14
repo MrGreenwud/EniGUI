@@ -95,7 +95,7 @@ namespace EniGUI.LowLevel
     {
         public uint Position; //16 bit X, 16 bit Y
         public uint Size; //16 bit Width, 16 bit Height.
-        public uint Transform; //20Ye  bit pos Area (10 per axis), 12 bit rotation
+        public uint Transform; //20 bit pos Area (10 per axis), 12 bit rotation
         
         public uint UVMin; //16 bit xMin, 16 bit yMin.
         public uint UVMax; //16 bit xMax, 16 bit yMax.

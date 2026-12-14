@@ -221,16 +221,6 @@ Shader "EniGUI/Default"
                 }
             }
 
-            float RoundedBoxSDF(float2 p, float2 halfSize, float4 radii)
-            {
-                float radius = (p.x < 0)
-                    ? (p.y > 0 ? radii.x : radii.w)
-                    : (p.y > 0 ? radii.y : radii.z);
-
-                float2 q = abs(p) - halfSize + radius;
-                return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - radius;
-            }
-            
             outFrag frag (v2f i) : SV_Target0
             {
                 outFrag o;
