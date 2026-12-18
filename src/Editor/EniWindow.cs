@@ -14,19 +14,19 @@ namespace EniGUI.Editor
     public class EniWindow : EditorWindow
     {
         private EditorGUIEventHandler m_EventHandler;
-
+        
         private LifetimeHandle m_LifetimeHandle;
         private GUIContext m_Context;
-
+        
         private DrawMod m_DrawMod = DrawMod.Color;
-
+        
         public Material DefaultMaterial { get; private set; }
         public GUID GUID { get; private set; }
         public Vector2 Size { get; private set; }
-
+        
         public Lifetime Lifetime => m_LifetimeHandle.Lifetime;
         public GUIContext Context => m_Context;
-
+        
         private void OnGUI()
         {
             if (Event.current.type == EventType.Layout)
@@ -68,6 +68,8 @@ namespace EniGUI.Editor
                 Matrix4x4.identity, 
                 100, 
                 100, 
+                5000,
+                5000,
                 5000,
                 m_EventHandler,
                 m_EventHandler);
@@ -114,7 +116,7 @@ namespace EniGUI.Editor
         }
 
         public void SwitchDrawMod(DrawMod drawMod) => m_DrawMod = drawMod;
-
+        
         protected virtual void OnOpen() { }
         protected virtual void OnClose() { }
         protected virtual void OnDraw() { }

@@ -1,8 +1,10 @@
 using System;
 using EniGUI.LowLevel;
 using EniLife;
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.UI;
+using UIVertex = EniGUI.LowLevel.UIVertex;
 
 namespace EniGUI
 {
@@ -27,7 +29,7 @@ namespace EniGUI
         
         private GUIContext m_Context;
         private Material m_Material;
-
+        
         [SerializeField] private float timer = 2;
         [SerializeField] private float timerDelay = 2;
 
@@ -49,6 +51,22 @@ namespace EniGUI
         private float m_CashedHorizontalAlignment;
         private float m_CashedVerticalAlignment;
         
+        private const int Columns = 80;
+        private const int Rows = 12;
+        
+        private const float Width = 400f;
+        private const float Height = 100f;
+
+        private const float Amplitude = 8f;
+        private const float Frequency = 0.06f;
+        private const float Speed = 2f;
+
+        private const int VertexCount = (Columns + 1) * (Rows + 1);
+        private const int IndexCount = Columns * Rows * 6;
+        
+        private UIVertex[] m_Vertices = new UIVertex[VertexCount];
+        private uint[] m_Indices = new uint[IndexCount];
+        
         private const float WAVE_AMPLITUDE = 12f;
         private const float WAVE_SPEED = 4f;
         private const float WAVE_FREQUENCY = 0.35f;
@@ -66,6 +84,8 @@ namespace EniGUI
                 1, 
                 1, 
                 5000,
+                5000,
+                10000,
                 RuntimeInputHandler.Create(backend),
                 new GUIHitHandler());
             
@@ -73,8 +93,6 @@ namespace EniGUI
             m_Context.AutoDispose(RuntimeLifetime.Global);
             
             m_Material = GUI.CreateDefaultMaterial();
-            m_Material.SetTexture("_MainTex", m_TestTexture);
-            m_Material.hideFlags = HideFlags.DontSave;
             m_Material.AutoDispose(RuntimeLifetime.Global);
             
             m_Color.texture = m_Context.Color;
@@ -96,11 +114,32 @@ namespace EniGUI
                 m_CharRotations[i] = 0f;
                 m_CharColors[i] = EniGUIUtility.EncodeColor(Color.white);
             }
+            
+            int index = 0;
+
+            for (int y = 0; y < Rows; y++)
+            {
+                for (int x = 0; x < Columns; x++)
+                {
+                    uint a = (uint)(y * (Columns + 1) + x);
+                    uint b = a + 1;
+                    uint d = a + (uint)(Columns + 1);
+                    uint c = d + 1;
+
+                    m_Indices[index++] = a;
+                    m_Indices[index++] = b;
+                    m_Indices[index++] = c;
+
+                    m_Indices[index++] = a;
+                    m_Indices[index++] = c;
+                    m_Indices[index++] = d;
+                }
+            }
         }
 
         private void Update()
         {
-            float time = Time.time * WAVE_SPEED;
+            float time = Time.time;
             
             GUI.BeginFrame(m_Context);
             
@@ -113,10 +152,46 @@ namespace EniGUI
                 m_Layer.MarkDirty();
             }
             
-            /*
+            for (int y = 0; y <= Rows; y++)
+            {
+                float v = (float)y / Rows;
+
+                for (int x = 0; x <= Columns; x++)
+                {
+                    float u = (float)x / Columns;
+
+                    float px = u * Width;
+                    float py = v * Height;
+
+                    float wave = Mathf.Sin(px * Frequency + time * Speed);
+
+                    py += wave * Amplitude;
+                    
+                    Color32 leftColor = new Color32(30, 120, 255, 255);
+                    Color32 rightColor = new Color32(255, 50, 160, 255);
+                    
+                    Color32 color = Color32.Lerp(leftColor, rightColor, u);
+
+                    float brightness = 0.45f + (wave + 1f) * 0.275f;
+                    brightness = Mathf.Min(brightness, 1f);
+
+                    color = new Color32(
+                        (byte)(color.r * brightness),
+                        (byte)(color.g * brightness),
+                        (byte)(color.b * brightness),
+                        255
+                    );
+
+                    int vertexIndex = y * (Columns + 1) + x;
+
+                    m_Vertices[vertexIndex].Position = new float2(px, py);
+                    m_Vertices[vertexIndex].Color = color;
+                }
+            }
+            
             for (int i = 0; i < m_TextTest.Length; i++)
             {
-                float wave = time + i * WAVE_FREQUENCY;
+                float wave = time * WAVE_SPEED + i * WAVE_FREQUENCY;
                 float sin = Mathf.Sin(wave);
 
                 // Scale: 0..1
@@ -137,7 +212,6 @@ namespace EniGUI
 
                 m_CharColors[i] = EniGUIUtility.EncodeColor(color);
             }
-            */
             
             m_Layer.MarkDirty();
             if (GUI.BeginLayer(m_Layer))
@@ -162,9 +236,9 @@ namespace EniGUI
                         Screen.width,
                         Screen.height);
                 
-                
                 //GUILowLevel.PushClip(new(0, 0, 1000, 1000));
                 
+                /*
                 GUI.RoundedImagePixels(
                     new(0, 0, 300, 100), 
                     0, 
@@ -176,15 +250,22 @@ namespace EniGUI
                     new(0, 100, 100, 100), 
                     0, 
                     EniGUIUtility.EncodeColor(Color.red));
-                
+                */
                 //GUILowLevel.PushClip(new(500, 500, 1000, 1000));
                 
-                /*
                 GUI.Text(rect, m_TextTest.AsSpan(), m_Font,
                     Vector2.one * m_Scale, 1, m_CharSizes, m_CharOffsets, m_CharRotations, m_CharColors,
                     m_CharSpacing, m_WordSpacing, m_LineSpacing, m_ParagraphSpacing,
                     true, m_HorizontalAlignment, m_VerticalAlignment);
-                */
+                
+                GUI.RoundedImagePixels(
+                    new(0, 150, 300, 100), 
+                    0, 
+                    m_TestTexture,
+                    EniGUIUtility.EncodeColor(Color.white),
+                    10, 10, 10, 10);
+                
+                GUI.Geometry(m_Vertices, m_Indices);
                 
                 //GUILowLevel.PopClip();
                 //GUILowLevel.PopClip();

@@ -5,6 +5,7 @@ using Unity.Mathematics;
 using EniGUI.LowLevel;
 using Unity.Collections;
 using UnityEngine.Rendering;
+using UIVertex = EniGUI.LowLevel.UIVertex;
 
 namespace EniGUI.Internal
 {
@@ -33,28 +34,52 @@ namespace EniGUI.Internal
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void EmitDrawCommands(
             ComputeBuffer elementBuffer,
+            ComputeBuffer vertexBuffer,
+            ComputeBuffer indexBuffer,
             ComputeBuffer clipBuffer,
             CommandBuffer cmd,
             Matrix4x4 camera,
             Material material,
-            ReadOnlySpan<Batch> batches,
+            ReadOnlySpan<Batch> elementBatches,
+            ReadOnlySpan<Batch> vertexBatches,
+            ReadOnlySpan<Batch> indexBatches,
             NativeArray<UIElement> elements,
+            NativeArray<UIVertex> vertices,
+            NativeArray<UIIndex> indexes,
             int4[] clips)
         {
-            if (batches.Length == 0)
+            if (elementBatches.Length == 0)
                 return;
             
             cmd.SetGlobalBuffer("ELEMENTS", elementBuffer);
             cmd.SetGlobalBuffer("CLIPS", clipBuffer);
+            cmd.SetGlobalBuffer("VERTEXES", vertexBuffer);
+            cmd.SetGlobalBuffer("INDEXES", indexBuffer);
             
-            for (int i = 0; i < batches.Length; i++)
+            cmd.SetBufferData(clipBuffer, clips);
+            
+            for (int i = 0; i < elementBatches.Length; i++)
             {
-                var batch = batches[i];
+                var elementBatch = elementBatches[i];
+                var vertexBatch = vertexBatches[i];
+                var indexBatch = indexBatches[i];
                 
-                cmd.SetBufferData(elementBuffer, elements, batch.Offset, 0, batch.Count);
-                cmd.SetBufferData(clipBuffer, clips);
+                var isGeometry = indexBatch.Count > 0;
                 
-                cmd.DrawProcedural(camera, material, 0, MeshTopology.Triangles, batch.Count * 6);
+                cmd.SetBufferData(elementBuffer, elements, elementBatch.Offset, 0, elementBatch.Count);
+                var vertexCount = elementBatch.Count * 6;
+                var shaderPass = 0;
+                
+                if (isGeometry)
+                {
+                    cmd.SetBufferData(vertexBuffer, vertices, vertexBatch.Offset, 0, vertexBatch.Count);
+                    cmd.SetBufferData(indexBuffer, indexes, indexBatch.Offset, 0, indexBatch.Count);
+
+                    vertexCount = indexBatch.Count;
+                    shaderPass = 1;
+                }
+                
+                cmd.DrawProcedural(camera, material, shaderPass, MeshTopology.Triangles, vertexCount);
             }
         }
     }

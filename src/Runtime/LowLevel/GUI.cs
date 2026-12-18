@@ -6,6 +6,7 @@ using EniGUI.LowLevel;
 using Unity.Mathematics;
 using UnityEngine.Assertions;
 using UnityEngine.Rendering;
+using UIVertex = EniGUI.LowLevel.UIVertex;
 
 namespace EniGUI
 {
@@ -90,6 +91,21 @@ namespace EniGUI
                 WasDirty = wasDirty;
             }
         }
+
+        private static class GeometryBuffer
+        {
+            public static UIVertex[] Vertices = new UIVertex[64];
+            public static uint[] Indices = new uint[96];
+
+            public static void EnsureCapacity(int vertexCount, int indexCount)
+            {
+                if (Vertices.Length < vertexCount)
+                    Array.Resize(ref Vertices, vertexCount);
+
+                if (Indices.Length < indexCount)
+                    Array.Resize(ref Indices, indexCount);
+            }
+        }
         
         private static GUIContext s_Context = null;
         
@@ -126,7 +142,7 @@ namespace EniGUI
                 hideFlags = HideFlags.HideAndDontSave 
             };
         }
-
+        
         public static void BeginFrame(GUIContext context)
         {
             Guard.ContextArgumentValid(context);
@@ -161,7 +177,7 @@ namespace EniGUI
             s_Context.Clear();
             s_Context = null;
         }
-
+        
         public static bool BeginLayer(Layer layer)
         {
             Guard.ContextActive(s_Context);
@@ -427,7 +443,14 @@ namespace EniGUI
                 color, 
                 radii);
         }
-
+        
+        public static void Geometry(ReadOnlySpan<UIVertex> vertexes, ReadOnlySpan<uint> indices)
+        {
+            Guard.ActiveState(s_Context, s_LayersPass.Layer);
+            
+            GUILowLevel.DrawGeometry(vertexes, indices);
+        }
+        
         public static void PushID(uint id)
         {
             Guard.ActiveState(s_Context, s_LayersPass.Layer);

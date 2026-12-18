@@ -6,6 +6,7 @@ using UnityEngine.Assertions;
 using EniLife;
 using EniGUI.Internal;
 using EniGUI.LowLevel;
+using UIVertex = EniGUI.LowLevel.UIVertex;
 
 namespace EniGUI
 {
@@ -108,14 +109,21 @@ namespace EniGUI
         internal readonly CommandBuffer DummpyBuffer;
         
         internal readonly ComputeBuffer ElementComputeBuffer;
+        internal readonly ComputeBuffer VertexComputeBuffer;
+        internal readonly ComputeBuffer IndexComputeBuffer;
         internal readonly ComputeBuffer ClipComputeBuffer;
         
-        internal readonly TextLineSet TextLineSet;
         internal readonly ElementSet ElementSet;
+        internal readonly GeometrySet GeometrySet;
         internal readonly TextureSet TextureSet;
-        internal readonly BatchSet BatchSet;
+        internal readonly TextLineSet TextLineSet;
+        
+        internal readonly BatchSet ElementBatchSet;
+        internal readonly BatchSet VertexBatchSet;
+        internal readonly BatchSet IndexBatchSet;
+        
         internal readonly DrawCommandSet DrawCommandSet;
-
+        
         internal readonly IDStack IDStack;
         internal readonly ClipSet ClipSet;
 
@@ -124,7 +132,7 @@ namespace EniGUI
 
         internal readonly IStateHandler<GUIInputTracker.Input> InputHandler;
         internal readonly IStateHandler<GUIHitTracker.Hit> HitHandler;
-
+        
         internal HitContext PreviousHitContext; 
         
         internal RenderTexture DummyDepth { get; private set; }
@@ -139,11 +147,16 @@ namespace EniGUI
             ID,
             DummyDepth, 
             ElementComputeBuffer, 
+            VertexComputeBuffer,
+            IndexComputeBuffer,
             ClipComputeBuffer,
             layer.Buffer,
             ElementSet, 
+            GeometrySet,
             TextureSet,
-            BatchSet,
+            ElementBatchSet,
+            VertexBatchSet,
+            IndexBatchSet,
             DrawCommandSet,
             ClipSet,
             IDStack);
@@ -151,8 +164,10 @@ namespace EniGUI
         public GUIContext(
             Matrix4x4 viewProjection, 
             uint width, 
-            uint height, 
-            int maxElementCountPerBatch,
+            uint height,
+            int maxElementPerBatch,
+            int maxVertexPerBatch,
+            int maxIndexPerBatch,
             IStateHandler<GUIInputTracker.Input> inputHandler,
             IStateHandler<GUIHitTracker.Hit> hitHandler)
         {
@@ -161,13 +176,20 @@ namespace EniGUI
             LayerSet = new();
             DummpyBuffer = new CommandBuffer {  name = $"EniGUI Dummpy Buffer" };
             
-            ElementComputeBuffer = new(maxElementCountPerBatch, UnsafeUtility.SizeOf<UIElement>());
+            ElementComputeBuffer = new(maxElementPerBatch, UnsafeUtility.SizeOf<UIElement>());
+            VertexComputeBuffer = new(maxVertexPerBatch, UnsafeUtility.SizeOf<UIVertex>());
+            IndexComputeBuffer = new(maxIndexPerBatch, UnsafeUtility.SizeOf<UIIndex>());
             ClipComputeBuffer = new(ClipSet.MAX_COUNT, sizeof(int) * 4);
             
             TextLineSet = new();
             ElementSet = new();
+            GeometrySet = new();
             TextureSet = new();
-            BatchSet = new(maxElementCountPerBatch);
+            
+            ElementBatchSet = new(maxElementPerBatch);
+            VertexBatchSet = new(maxVertexPerBatch);
+            IndexBatchSet = new(maxIndexPerBatch);
+            
             DrawCommandSet = new();
             
             IDStack = new();
@@ -222,7 +244,8 @@ namespace EniGUI
         public void Clear()
         {
             ElementSet.Clear();
-            BatchSet.Clear();
+            GeometrySet.Clear();
+            IndexBatchSet.Clear();
             TextureSet.Clear();
             DummpyBuffer.Clear();
             
@@ -242,10 +265,15 @@ namespace EniGUI
             LayerSet.Dispose();
             
             DummpyBuffer.Release();
+            
             ElementComputeBuffer.Release();
+            VertexComputeBuffer.Release();
+            IndexComputeBuffer.Release();
+            
             ClipComputeBuffer.Release();
             
             ElementSet.Dispose();
+            GeometrySet.Dispose();
         }
     }
 }
@@ -262,12 +290,19 @@ namespace EniGUI.LowLevel
         public readonly RenderTexture DummyDepth;
         
         public readonly ComputeBuffer ElementComputeBuffer;
+        public readonly ComputeBuffer VertexComputeBuffer;
+        public readonly ComputeBuffer IndexComputeBuffer;
         public readonly ComputeBuffer ClipsComputeBuffer;
         public readonly CommandBuffer CommandBuffer;
         
         public readonly ElementSet ElementSet;
+        public readonly GeometrySet GeometrySet;
         public readonly TextureSet TextureSet;
-        public readonly BatchSet BatchSet;
+        
+        public readonly BatchSet ElementBatchSet;
+        public readonly BatchSet VertexBatchSet;
+        public readonly BatchSet IndexBatchSet;
+        
         public readonly DrawCommandSet DrawCommandSet;
 
         public readonly ClipSet ClipSet;
@@ -280,11 +315,16 @@ namespace EniGUI.LowLevel
             RenderTexture id,
             RenderTexture dummyDepth,
             ComputeBuffer elementComputeBuffer,
+            ComputeBuffer vertexComputeBuffer,
+            ComputeBuffer indexComputeBuffer,
             ComputeBuffer clipsComputeBuffer,
             CommandBuffer commandBuffer,
             ElementSet elementSet,
+            GeometrySet geometrySet,
             TextureSet textureSet,
-            BatchSet batchSet,
+            BatchSet elementBatchSet,
+            BatchSet vertexBatchSet,
+            BatchSet indexBatchSet,
             DrawCommandSet drawCommandSet, 
             ClipSet clipSet,
             IDStack idStack)
@@ -297,12 +337,19 @@ namespace EniGUI.LowLevel
             DummyDepth = dummyDepth;
             
             ElementComputeBuffer = elementComputeBuffer;
+            VertexComputeBuffer = vertexComputeBuffer;
+            IndexComputeBuffer = indexComputeBuffer;
             ClipsComputeBuffer = clipsComputeBuffer;
             CommandBuffer = commandBuffer;
             
             ElementSet = elementSet;
+            GeometrySet = geometrySet;
             TextureSet = textureSet;
-            BatchSet = batchSet;
+            
+            ElementBatchSet = elementBatchSet;
+            VertexBatchSet = vertexBatchSet;
+            IndexBatchSet = indexBatchSet;
+            
             DrawCommandSet = drawCommandSet;
             
             ClipSet = clipSet;

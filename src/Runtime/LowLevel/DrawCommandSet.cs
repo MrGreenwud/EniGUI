@@ -12,7 +12,7 @@ namespace EniGUI.LowLevel
 
         public void Add(TextureBindings textures, Matrix4x4 camera, Material material, int batchOffset, int batchCount)
         {
-            m_Commands.Add(new DrawCommand(textures, camera, material, batchOffset, batchCount));
+            m_Commands.Add(new (textures, camera, material, batchOffset, batchCount));
         }
 
         public void Clear()

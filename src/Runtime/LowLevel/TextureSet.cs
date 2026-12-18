@@ -12,7 +12,7 @@ namespace EniGUI.Internal
         
         public readonly int BatchOffset;
         public readonly int BatchCount;
-
+        
         public DrawCommand(
             TextureBindings textures, 
             Matrix4x4 camera, 
