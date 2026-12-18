@@ -1,4 +1,5 @@
 ﻿using System.Runtime.CompilerServices;
+using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 
@@ -28,10 +29,13 @@ namespace EniGUI
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void UpdateMouseInputs(Mouse mouse, ref GUIInputTracker.Input input)
         {
-            input.Pointer = mouse.position.ReadValue();
+            input.Pointer = new (
+                mouse.position.ReadValue().x, 
+                Screen.height - mouse.position.ReadValue().y);
+            
             input.PointerDelta = mouse.position.ReadValue();
             input.Scroll = mouse.scroll.ReadValue();
-
+            
             UpdateButtonState(mouse.leftButton, GUIKeyCode.Mouse0, ref input);
             UpdateButtonState(mouse.rightButton, GUIKeyCode.Mouse1, ref input);
             UpdateButtonState(mouse.middleButton, GUIKeyCode.Mouse2, ref input);

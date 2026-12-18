@@ -1,4 +1,6 @@
 using System;
+using System.Runtime.CompilerServices;
+using Unity.Mathematics;
 using UnityEngine;
 
 namespace EniGUI.LowLevel
@@ -70,6 +72,23 @@ namespace EniGUI.LowLevel
                    | ((uint)tr << UIElementLayout.META2_TOP_RIGHT_SHIFT)
                    | ((uint)br << UIElementLayout.META2_BOTTOM_RIGHT_SHIFT)
                    | ((uint)bl << UIElementLayout.META2_BOTTOM_LEFT_SHIFT);
+        }
+        
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static float2 EvaluateBezier(
+            float2 p0,
+            float2 p1,
+            float2 p2,
+            float2 p3,
+            float t)
+        {
+            float u = 1f - t;
+
+            return
+                u * u * u * p0 +
+                3f * u * u * t * p1 +
+                3f * u * t * t * p2 +
+                t * t * t * p3;
         }
     }
 }

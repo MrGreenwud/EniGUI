@@ -186,7 +186,7 @@ namespace EniGUI
         public GUIInputTracker.Input Handle()
         {
             var input = new GUIInputTracker.Input();
-
+            
             UpdateMouseInputs(ref input);
             UpdateKeyInputs(ref input);
             

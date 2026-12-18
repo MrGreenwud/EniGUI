@@ -71,6 +71,9 @@ namespace EniGUI
         private const float WAVE_SPEED = 4f;
         private const float WAVE_FREQUENCY = 0.35f;
         
+        private float2[] m_Points = new float2[13];
+        private Color32[] m_Colors = new Color32[13];
+        
         private void Awake()
         {
 #if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
@@ -135,6 +138,22 @@ namespace EniGUI
                     m_Indices[index++] = d;
                 }
             }
+            
+            const float startX = 50f;
+            const float endX = 550f;
+            const float centerY = 300f;
+            const float amplitude = 80f;
+            
+            for (var i = 0; i <= 12; i++)
+            {
+                float t = (float)i / 12;
+
+                float x = Mathf.Lerp(startX, endX, t);
+                float y = centerY + Mathf.Sin(t * Mathf.PI * 2f) * amplitude;
+
+                m_Points[i] = new float2(x, y);
+                m_Colors[i] = Color.Lerp(Color.red, Color.cyan, t);
+            }
         }
 
         private void Update()
@@ -171,10 +190,10 @@ namespace EniGUI
                     Color32 rightColor = new Color32(255, 50, 160, 255);
                     
                     Color32 color = Color32.Lerp(leftColor, rightColor, u);
-
+                    
                     float brightness = 0.45f + (wave + 1f) * 0.275f;
                     brightness = Mathf.Min(brightness, 1f);
-
+                    
                     color = new Color32(
                         (byte)(color.r * brightness),
                         (byte)(color.g * brightness),
@@ -217,7 +236,7 @@ namespace EniGUI
             if (GUI.BeginLayer(m_Layer))
             {
                 GUILowLevel.SetMaterial(m_Material);
-
+                
                 if (timer > timerDelay)
                 {
                     timer = 0;
@@ -266,6 +285,15 @@ namespace EniGUI
                     10, 10, 10, 10);
                 
                 GUI.Geometry(m_Vertices, m_Indices);
+                GUI.Polyline(m_Points, m_Colors, 8f);
+                
+                GUI.Bezier(
+                    new(50f, 450f),
+                    new(200f, 450f),
+                    GUI.Input.Pointer - Vector2.right * 100,
+                    GUI.Input.Pointer,
+                    24,
+                    Color.red, Color.blue, 8);
                 
                 //GUILowLevel.PopClip();
                 //GUILowLevel.PopClip();

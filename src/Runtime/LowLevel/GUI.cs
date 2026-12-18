@@ -71,6 +71,27 @@ namespace EniGUI
                     Fail("no active layer. Call it between GUI.BeginLayer and GUI.EndLayer.", caller);
             }
 
+            [Conditional("UNITY_ASSERTIONS")]
+            public static void PolylinePoints(int count, [CallerMemberName] string caller = null)
+            {
+                if(count < 2)
+                    Fail("Polyline must contain at least two points.", caller);
+            }
+            
+            [Conditional("UNITY_ASSERTIONS")]
+            public static void PolylinePointColorsCountUniform(int pointsCount, int colorCount, [CallerMemberName] string caller = null)
+            {
+                if (pointsCount != colorCount)
+                    Fail("Points and colors must have the same length.", caller);
+            }
+            
+            [Conditional("UNITY_ASSERTIONS")]
+            public static void BezierSegmentCount(int count, [CallerMemberName] string caller = null)
+            {
+                if(count <= 0)
+                    Fail("Bezier must contain at least one segment.", caller);
+            }
+            
             [MethodImpl(MethodImplOptions.NoInlining)]
             private static void Fail(string message, string caller)
             {
@@ -442,6 +463,115 @@ namespace EniGUI
                 EniGUIUtility.EncodeRotation(rotation), 
                 color, 
                 radii);
+        }
+        
+        public static void Line(
+            float2 startPoint, float2 endPoint, 
+            Color32 startColor, Color32 endColor, 
+            float thickness)
+        {
+            Polyline(
+                stackalloc float2[] { startPoint, endPoint }, 
+                stackalloc Color32[] { startColor, endColor}, 
+                thickness);
+        }
+        
+        public static void Bezier(
+            float2 startPoint, float2 startControl, float2 endControl, float2 endPoint, int segmentCount,
+            ReadOnlySpan<Color32> colors, float thickness)
+        {
+            Guard.BezierSegmentCount(segmentCount);
+            
+            Span<float2> points = stackalloc float2[segmentCount + 1];
+            
+            for (var i = 0; i <= segmentCount; i++)
+            {
+                var t = (float)i / segmentCount;
+                
+                points[i] = EniGUIUtility.EvaluateBezier(startPoint, startControl, endControl, endPoint, t);
+            }
+            
+            Polyline(points, colors, thickness);
+        }
+        
+        public static void Bezier(
+            float2 startPoint, float2 startControl, float2 endControl, float2 endPoint, int segmentCount,
+            Color32 startColor, Color32 endColor, float thickness)
+        {
+            Guard.BezierSegmentCount(segmentCount);
+            
+            Span<float2> points = stackalloc float2[segmentCount + 1];
+            Span<Color32> colors = stackalloc Color32[segmentCount + 1];
+            
+            for (var i = 0; i <= segmentCount; i++)
+            {
+                var t = (float)i / segmentCount;
+                
+                points[i] = EniGUIUtility.EvaluateBezier(startPoint, startControl, endControl, endPoint, t);
+                colors[i] = Color.Lerp(startColor, endColor, t);
+            }
+            
+            Polyline(points, colors, thickness);
+        }
+        
+        public static void Polyline(ReadOnlySpan<float2> points, ReadOnlySpan<Color32> colors, float thickness)
+        {
+            Guard.ActiveState(s_Context, s_LayersPass.Layer);
+            
+            Guard.PolylinePoints(points.Length);
+            Guard.PolylinePointColorsCountUniform(points.Length, colors.Length);
+
+            var pointsCount = points.Length * 2;
+            var indexCount = (points.Length - 1) * 6;
+            
+            GeometryBuffer.EnsureCapacity(pointsCount, indexCount);
+            
+            unsafe
+            {
+                fixed (float2* pointPtr = points) 
+                fixed (Color32* colorPtr = colors)
+                fixed (UIVertex* vertexPtr = GeometryBuffer.Vertices)
+                fixed (uint* indexPtr = GeometryBuffer.Indices)
+                {
+                    for (var i = 0; i < points.Length; i++)
+                    {
+                        var direction = float2.zero;
+                        
+                        if(i == points.Length - 1)
+                            direction = pointPtr[i] - pointPtr[i - 1];
+                        else
+                            direction = pointPtr[i + 1] - pointPtr[i];
+                        
+                        var perpendicular = math.normalize(new float2(-direction.y, direction.x));
+                        var offset = perpendicular * (thickness * 0.5f);
+                        
+                        var vertexIndex = i * 2;
+                        
+                        vertexPtr[vertexIndex].Position = pointPtr[i] + offset;
+                        vertexPtr[vertexIndex].Color = colorPtr[i];
+                        
+                        vertexPtr[vertexIndex + 1].Position = pointPtr[i] - offset;
+                        vertexPtr[vertexIndex + 1].Color = colorPtr[i];
+                        
+                        if (i < points.Length - 1)
+                        {
+                            var index = i * 6;
+                            
+                            indexPtr[index]     = (uint)vertexIndex;
+                            indexPtr[index + 1] = (uint)(vertexIndex + 1);
+                            indexPtr[index + 2] = (uint)(vertexIndex + 2);
+                            
+                            indexPtr[index + 3] = (uint)(vertexIndex + 1);
+                            indexPtr[index + 4] = (uint)(vertexIndex + 3);
+                            indexPtr[index + 5] = (uint)(vertexIndex + 2);
+                        }
+                    }
+                }
+            }
+            
+            GUILowLevel.DrawGeometry(
+                GeometryBuffer.Vertices.AsSpan(0, pointsCount), 
+                GeometryBuffer.Indices.AsSpan(0, indexCount));
         }
         
         public static void Geometry(ReadOnlySpan<UIVertex> vertexes, ReadOnlySpan<uint> indices)
